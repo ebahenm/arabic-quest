@@ -18,6 +18,25 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, Lo
     @Query("SELECT j FROM GenerationJob j JOIN FETCH j.episode WHERE j.id = :id")
     Optional<GenerationJob> findByIdWithEpisode(@Param("id") Long id);
 
+    @Query("""
+            SELECT j.id AS id,
+                   j.episode.id AS episodeId,
+                   j.writerModel AS writerModel,
+                   j.status AS status,
+                   j.stage AS stage,
+                   j.progress AS progress,
+                   j.autoTriggered AS autoTriggered,
+                   j.savedCount AS savedCount,
+                   j.sanitizedError AS sanitizedError,
+                   j.createdAt AS createdAt,
+                   j.startedAt AS startedAt,
+                   j.updatedAt AS updatedAt,
+                   j.completedAt AS completedAt
+            FROM GenerationJob j
+            WHERE j.id = :id
+            """)
+    Optional<GenerationJobStatusProjection> findStatusById(@Param("id") Long id);
+
     boolean existsByEpisodeIdAndStatusIn(Long episodeId, Collection<String> statuses);
 
     List<GenerationJob> findByEpisodeIdAndStatusInOrderByCreatedAtDesc(Long episodeId, Collection<String> statuses);

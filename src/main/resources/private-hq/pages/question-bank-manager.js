@@ -3,6 +3,7 @@
     'use strict';
 
     let activePollTimer = null;
+    let activePollContext = null;
     let jobInFlight = false;
 
     function doAdminFetch(url, opts) {
@@ -118,33 +119,48 @@
         }
     }
 
-    function pollGenerationJob(episodeId, jobId) {
-        if (activePollTimer) clearInterval(activePollTimer);
-        const fetchOnce = async () => {
-            try {
-                const res = await doAdminFetch('/api/admin/episodes/' + encodeURIComponent(episodeId) + '/generation-jobs/' + encodeURIComponent(jobId));
-                if (!res.ok) return;
-                const job = await res.json();
-                showJobStatusBox(job, episodeId);
-                if (job.status === 'DONE' || job.status === 'FAILED') {
-                    clearInterval(activePollTimer);
-                    activePollTimer = null;
-                    setGenerateButtonLocked(false);
-                    refreshAllAfterJob(episodeId);
-                }
-            } catch (e) {
-                clearInterval(activePollTimer);
-                activePollTimer = null;
-                setGenerateButtonLocked(false);
-            }
-        };
-        fetchOnce();
-        activePollTimer = setInterval(fetchOnce, 2000);
+    function stopPolling() {
+        if (activePollTimer) { clearTimeout(activePollTimer); activePollTimer = null; }
+        activePollContext = null;
     }
+
+    function scheduleNextPoll() {
+        if (!activePollContext || document.hidden) return;
+        activePollTimer = setTimeout(runPollTick, activePollContext.attempt < 2 ? 2000 : 5000);
+    }
+
+    async function runPollTick() {
+        const ctx = activePollContext;
+        if (!ctx || document.hidden) return;
+        ctx.attempt += 1;
+        try {
+            const res = await doAdminFetch('/api/admin/episodes/' + encodeURIComponent(ctx.episodeId) + '/generation-jobs/' + encodeURIComponent(ctx.jobId));
+            if (!activePollContext || activePollContext.jobId !== ctx.jobId) return;
+            if (!res.ok) { scheduleNextPoll(); return; }
+            const job = await res.json();
+            showJobStatusBox(job, ctx.episodeId);
+            if (job.status === 'DONE' || job.status === 'FAILED') {
+                stopPolling(); setGenerateButtonLocked(false); refreshAllAfterJob(ctx.episodeId);
+                return;
+            }
+            scheduleNextPoll();
+        } catch (e) { stopPolling(); setGenerateButtonLocked(false); }
+    }
+
+    function pollGenerationJob(episodeId, jobId) {
+        stopPolling();
+        activePollContext = { episodeId: episodeId, jobId: jobId, attempt: 0 };
+        runPollTick();
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden && activePollTimer) { clearTimeout(activePollTimer); activePollTimer = null; }
+        else if (!document.hidden && activePollContext && !activePollTimer) runPollTick();
+    });
 
     async function cancelActiveJob(episodeId, jobId) {
         if (!jobId) return;
-        if (activePollTimer) { clearInterval(activePollTimer); activePollTimer = null; }
+        stopPolling();
         try {
             const res = await doAdminFetch('/api/admin/generation-jobs/' + encodeURIComponent(jobId) + '/cancel', { method: 'POST' });
             const data = await res.json().catch(() => ({}));

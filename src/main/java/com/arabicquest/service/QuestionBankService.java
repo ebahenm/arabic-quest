@@ -28,6 +28,8 @@ public class QuestionBankService {
     private final WatchProgressService watchProgressService;
     private final QuestionBankMutationHelper mutationHelper;
     private final SecureRandom secureRandom = new SecureRandom();
+    @Autowired(required = false)
+    private EpisodeTranscriptRepository transcriptRepository;
 
     @Autowired
     public QuestionBankService(
@@ -148,7 +150,7 @@ public class QuestionBankService {
                 episode.getId(),
                 episode.getTitle(),
                 episode.getYoutubeVideoId(),
-                episode.getTranscriptText() != null && !episode.getTranscriptText().isBlank(),
+                transcriptRepository != null && transcriptRepository.existsByEpisodeId(episode.getId()),
                 episode.isNeedsReview(),
                 approvedMcq,
                 draftMcq,

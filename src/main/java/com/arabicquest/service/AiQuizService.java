@@ -40,6 +40,7 @@ public class AiQuizService {
     private final OpenQuestionRepository openQuestionRepository;
     private final YouTubeCaptionService youTubeCaptionService;
     private final FallbackAiClientService fallbackAiClientService;
+    private EpisodeTranscriptStorageService transcriptStorageService;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final SecureRandom secureRandom = new SecureRandom();
     private final Map<String, Deque<Instant>> adminRateLimitBuckets = new ConcurrentHashMap<>();
@@ -86,6 +87,11 @@ public class AiQuizService {
 
     public void setRestTemplate(RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
+    }
+
+    @Autowired(required = false)
+    public void setTranscriptStorageService(EpisodeTranscriptStorageService transcriptStorageService) {
+        this.transcriptStorageService = transcriptStorageService;
     }
 
     public void setGeminiApiKey(String geminiApiKey) {
@@ -200,9 +206,8 @@ public class AiQuizService {
             throw new IllegalStateException("GEMINI_API_KEY is not configured on the server.");
         }
 
-        if (optionalTranscript != null && !optionalTranscript.isBlank()) {
-            episode.setTranscriptText(trimTranscript(optionalTranscript));
-            episodeRepository.save(episode);
+        if (optionalTranscript != null && !optionalTranscript.isBlank() && transcriptStorageService != null) {
+            transcriptStorageService.saveOrUpdateTranscript(episode, trimTranscript(optionalTranscript), "UPLOAD", true, true);
         }
 
         Quiz quiz = quizRepository.findByEpisodeId(episodeId)
@@ -216,8 +221,8 @@ public class AiQuizService {
 
         String existingTranscript = (optionalTranscript != null && !optionalTranscript.isBlank())
                 ? trimTranscript(optionalTranscript)
-                : (episode.getTranscriptText() != null && !episode.getTranscriptText().isBlank()
-                    ? trimTranscript(episode.getTranscriptText())
+                : (transcriptStorageService != null
+                    ? transcriptStorageService.loadUsableTranscriptText(episodeId).map(AiQuizService::trimTranscript).orElse(null)
                     : null);
 
         // Always skip YouTube file_data whenever a transcript is pasted or already saved on the episode
@@ -230,8 +235,7 @@ public class AiQuizService {
             Optional<String> captionsOpt = youTubeCaptionService.fetchCaptionsTranscript(videoId);
             if (captionsOpt.isPresent()) {
                 String fetched = trimTranscript(captionsOpt.get());
-                episode.setTranscriptText(fetched);
-                episodeRepository.save(episode);
+                if (transcriptStorageService != null) transcriptStorageService.saveOrUpdateTranscript(episode, fetched, "AUTOFETCH", true, true);
                 return runTextOnlyBankAndSave(episode, quiz, existingOpens, fetched, avoidanceNote, autoApprove, false);
             }
             throw new IllegalStateException("GEMINI_API_KEY is not configured and no YouTube captions were available for fallback AI generation.");
@@ -256,8 +260,7 @@ public class AiQuizService {
                     Optional<String> captionsOpt = youTubeCaptionService.fetchCaptionsTranscript(videoId);
                     if (captionsOpt.isPresent()) {
                         String fetched = trimTranscript(captionsOpt.get());
-                        episode.setTranscriptText(fetched);
-                        episodeRepository.save(episode);
+                        if (transcriptStorageService != null) transcriptStorageService.saveOrUpdateTranscript(episode, fetched, "AUTOFETCH", true, true);
                         log.info("Recovered episode {} Pass 1 after video error ({}) using auto-fetched YouTube captions ({} chars).",
                                 episodeId, segEx.getClass().getSimpleName(), fetched.length());
                         return runTextOnlyBankAndSave(episode, quiz, existingOpens, fetched, avoidanceNote, autoApprove, false);
@@ -290,8 +293,7 @@ public class AiQuizService {
                         Optional<String> captionsOpt = youTubeCaptionService.fetchCaptionsTranscript(videoId);
                         if (captionsOpt.isPresent()) {
                             String fetched = trimTranscript(captionsOpt.get());
-                            episode.setTranscriptText(fetched);
-                            episodeRepository.save(episode);
+                            if (transcriptStorageService != null) transcriptStorageService.saveOrUpdateTranscript(episode, fetched, "AUTOFETCH", true, true);
                             log.info("Recovered episode {} Pass 2 after video error ({}) using auto-fetched YouTube captions.",
                                     episodeId, p2Ex.getClass().getSimpleName());
                             return runTextOnlyBankAndSave(episode, quiz, existingOpens, fetched, avoidanceNote, autoApprove, false);
@@ -344,8 +346,7 @@ public class AiQuizService {
 
         enforceAdminAiRateLimit(adminUsername);
 
-        episode.setTranscriptText(transcript);
-        episodeRepository.save(episode);
+        if (transcriptStorageService != null) transcriptStorageService.saveOrUpdateTranscript(episode, transcript, "UPLOAD", true, true);
 
         Quiz quiz = quizRepository.findByEpisodeId(episodeId)
                 .orElseGet(() -> new Quiz(episode));

@@ -252,7 +252,6 @@ class Phase9ClaudeFallbackTest {
         String plain = String.join(" ", shortCues.stream().map(TranscriptParserService.Cue::text).toList());
         return transactionTemplate.execute(st -> {
             Episode ep = new Episode(course, epNum, title, videoId, durationSec);
-            ep.setTranscriptText(plain);
             ep = episodeRepository.save(ep);
             EpisodeTranscript et = new EpisodeTranscript();
             et.setEpisode(ep);

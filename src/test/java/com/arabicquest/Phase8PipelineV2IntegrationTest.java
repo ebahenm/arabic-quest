@@ -206,9 +206,8 @@ class Phase8PipelineV2IntegrationTest {
             when(mockClaudeRt.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
                     .thenAnswer(inv -> { throw new AssertionError("Simulated fatal Throwable in Claude worker"); });
             Episode epErr = episodeRepository.save(new Episode(course, 85, "Throwable Ep", "vid85_throw", 600));
-            epErr.setTranscriptText("محاضرة قصيرة حول تاريخ العلوم في الحواضر الإسلامية.");
-            episodeRepository.save(epErr);
-            GenerationJob errJob = generationJobService.enqueueJob(epErr.getId(), "claude-sonnet-5-5", epErr.getTranscriptText(), false);
+            String errTranscript = "محاضرة قصيرة حول تاريخ العلوم في الحواضر الإسلامية.";
+            GenerationJob errJob = generationJobService.enqueueJob(epErr.getId(), "claude-sonnet-5-5", errTranscript, false);
             GenerationJob finishedErrJob = generationJobService.awaitJob(errJob.getId(), 5000);
             assertThat(finishedErrJob.getStatus()).isEqualTo("FAILED");
             assertThat(finishedErrJob.getSanitizedError()).contains("Simulated fatal Throwable");

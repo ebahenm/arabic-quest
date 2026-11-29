@@ -57,6 +57,7 @@ class Phase5AutoGenAndSingleRewardTest {
     @Autowired private AutoQuizGenerationService autoQuizGenerationService;
     @Autowired private PlaylistRepository playlistRepository;
     @Autowired private EpisodeRepository episodeRepository;
+    @Autowired private EpisodeTranscriptRepository transcriptRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuestionRepository questionRepository;
     @Autowired private OpenQuestionRepository openQuestionRepository;
@@ -130,7 +131,7 @@ class Phase5AutoGenAndSingleRewardTest {
     @Test
     void segmentVideoFailureFallsBackToTranscript_andRetriesSmallerBatchWithoutTranscript() {
         Episode withTranscript = createCourseAndEpisode(transactionTemplate, playlistRepository, episodeRepository,
-                "PL_P5_TRANS", "Ep Transcript Fallback", 600,
+                transcriptRepository, "PL_P5_TRANS", "Ep Transcript Fallback", 600,
                 "Historian explains textual chains across Baghdad and Cordoba in detail.");
         RestTemplate rt1 = new RestTemplate();
         aiQuizService.setRestTemplate(rt1);

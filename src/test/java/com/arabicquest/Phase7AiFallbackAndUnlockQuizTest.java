@@ -55,6 +55,7 @@ class Phase7AiFallbackAndUnlockQuizTest {
     @Autowired private TransactionTemplate tx;
     @Autowired private PlaylistRepository playlistRepository;
     @Autowired private EpisodeRepository episodeRepository;
+    @Autowired private EpisodeTranscriptRepository transcriptRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuestionRepository questionRepository;
     @Autowired private OpenQuestionRepository openQuestionRepository;
@@ -165,13 +166,13 @@ class Phase7AiFallbackAndUnlockQuizTest {
         gSrv2.verify();
         cSrv2.verify();
         fSrv2.verify();
-        Episode reloaded = episodeRepository.findById(capEp.getId()).orElseThrow();
-        assertThat(reloaded.getTranscriptText()).contains("Bayt al-Hikma", "[0:35]");
+        EpisodeTranscript reloaded = transcriptRepository.findByEpisodeId(capEp.getId()).orElseThrow();
+        assertThat(reloaded.getPlainText()).contains("Bayt al-Hikma", "[0:35]");
     }
 
     @Test
     void savedTranscriptSkipsFileData_usesChallengingPromptsAndAutoApprovesBank() {
-        Episode ep = createCourseAndEpisode(tx, playlistRepository, episodeRepository, "PL_P7_TR",
+        Episode ep = createCourseAndEpisode(tx, playlistRepository, episodeRepository, transcriptRepository, "PL_P7_TR",
                 "Ep Toledo Astronomy", 900, "Toledo and Cordoba astronomers refined astronomical tables and optics.");
         RestTemplate rt = new RestTemplate();
         aiQuizService.setRestTemplate(rt);

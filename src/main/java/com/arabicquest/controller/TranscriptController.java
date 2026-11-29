@@ -5,6 +5,7 @@ import com.arabicquest.model.Episode;
 import com.arabicquest.model.EpisodeTranscript;
 import com.arabicquest.repository.EpisodeRepository;
 import com.arabicquest.repository.EpisodeTranscriptRepository;
+import com.arabicquest.repository.EpisodeTranscriptSummaryProjection;
 import com.arabicquest.service.TranscriptParserService;
 import com.arabicquest.service.TranscriptQualityGate;
 import com.fasterxml.jackson.annotation.JsonAlias;
@@ -90,36 +91,40 @@ public class TranscriptController {
     @Transactional(readOnly = true)
     @GetMapping("/episodes/{episodeId}/transcript")
     public ResponseEntity<Map<String, Object>> getEpisodeTranscriptStatus(@PathVariable Long episodeId) {
-        Episode episode = episodeRepository.findById(episodeId)
-                .orElseThrow(() -> new IllegalArgumentException("Episode not found"));
-        Optional<EpisodeTranscript> opt = transcriptRepository.findByEpisodeId(episodeId);
-        if (opt.isEmpty()) {
-            String legacy = episode.getTranscriptText();
-            if (legacy != null && !legacy.isBlank()) {
-                int words = legacy.trim().split("\\s+").length;
-                return ResponseEntity.ok(Map.of("episodeId", episode.getId(), "hasTranscript", true,
-                        "source", "LEGACY", "qualityStatus", "PASS", "useAnyway", true,
-                        "usableForGeneration", true, "wordCount", words, "reasons", List.of()));
-            }
-            return ResponseEntity.ok(Map.of("episodeId", episode.getId(), "hasTranscript", false,
-                    "qualityStatus", "NONE", "useAnyway", false, "wordCount", 0, "reasons", List.of()));
+        if (!episodeRepository.existsById(episodeId)) {
+            throw new IllegalArgumentException("Episode not found");
         }
-        return ResponseEntity.ok(toStatusMap(opt.get()));
+        Optional<EpisodeTranscriptSummaryProjection> opt = transcriptRepository.findSummaryByEpisodeId(episodeId);
+        if (opt.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("episodeId", episodeId);
+            empty.put("hasTranscript", false);
+            empty.put("hasTextSource", false);
+            empty.put("source", "NONE");
+            empty.put("qualityStatus", "NONE");
+            empty.put("useAnyway", false);
+            empty.put("usableForGeneration", false);
+            empty.put("wordCount", 0);
+            empty.put("sourceUrl", "");
+            empty.put("uploadedAt", null);
+            empty.put("reasons", List.of());
+            return ResponseEntity.ok(empty);
+        }
+        return ResponseEntity.ok(toSummaryStatusMap(opt.get()));
     }
 
     @Transactional
     @PostMapping("/episodes/{episodeId}/transcript/use-anyway")
     public ResponseEntity<Map<String, Object>> markTranscriptUseAnyway(
             @PathVariable Long episodeId, @RequestBody(required = false) Map<String, Object> body) {
-        Episode episode = episodeRepository.findById(episodeId)
-                .orElseThrow(() -> new IllegalArgumentException("Episode not found"));
+        if (!episodeRepository.existsById(episodeId)) {
+            throw new IllegalArgumentException("Episode not found");
+        }
         EpisodeTranscript transcript = transcriptRepository.findByEpisodeId(episodeId)
                 .orElseThrow(() -> new IllegalArgumentException("No uploaded transcript found for this episode."));
         boolean enable = body == null || !body.containsKey("useAnyway") || Boolean.TRUE.equals(body.get("useAnyway"));
         transcript.setUseAnyway(enable);
         transcriptRepository.save(transcript);
-        episode.setTranscriptText((!transcript.isTextSource() && transcript.isUsableForGeneration()) ? transcript.getPlainText() : null);
-        episodeRepository.save(episode);
         return ResponseEntity.ok(toStatusMap(transcript));
     }
 
@@ -180,8 +185,6 @@ public class TranscriptController {
                 entity.setUseAnyway(false);
                 entity.setUploadedAt(LocalDateTime.now());
                 transcriptRepository.save(entity);
-                ep.setTranscriptText(qa.passed() ? parsed.plainText() : null);
-                episodeRepository.save(ep);
                 saved = true;
                 savedCount++;
             }
@@ -250,16 +253,34 @@ public class TranscriptController {
         return row;
     }
 
+    private Map<String, Object> toSummaryStatusMap(EpisodeTranscriptSummaryProjection s) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", s.getId());
+        map.put("episodeId", s.getEpisodeId());
+        map.put("hasTranscript", true);
+        map.put("hasTextSource", s.isTextSource());
+        map.put("source", s.getSource());
+        map.put("wordCount", s.safeWordCount());
+        map.put("qualityStatus", s.getQualityStatus());
+        map.put("useAnyway", s.isUseAnywayEnabled());
+        map.put("usableForGeneration", s.isUsableForGeneration());
+        map.put("sourceUrl", s.getSourceUrl() != null ? s.getSourceUrl() : "");
+        map.put("uploadedAt", s.getUploadedAt() != null ? s.getUploadedAt().toString() : null);
+        return map;
+    }
+
     private Map<String, Object> toStatusMap(EpisodeTranscript t) {
         Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", t.getId());
         map.put("episodeId", t.getEpisode().getId());
         map.put("hasTranscript", true);
+        map.put("hasTextSource", t.isTextSource());
         map.put("source", t.getSource());
         map.put("wordCount", t.getWordCount());
         map.put("qualityStatus", t.getQualityStatus());
-        map.put("qualityReport", t.getQualityReport());
         map.put("useAnyway", t.isUseAnyway());
         map.put("usableForGeneration", t.isUsableForGeneration());
+        map.put("sourceUrl", t.getSourceUrl() != null ? t.getSourceUrl() : "");
         map.put("uploadedAt", t.getUploadedAt() != null ? t.getUploadedAt().toString() : null);
         return map;
     }

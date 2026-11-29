@@ -5,6 +5,7 @@ import com.arabicquest.model.Episode;
 import com.arabicquest.model.EpisodeTranscript;
 import com.arabicquest.repository.EpisodeRepository;
 import com.arabicquest.repository.EpisodeTranscriptRepository;
+import com.arabicquest.repository.EpisodeTranscriptSummaryProjection;
 import com.arabicquest.service.AiQuizService.CandidateMcq;
 import com.arabicquest.service.AiQuizService.CandidateOpen;
 import com.arabicquest.service.PipelineCandidateNormalizer.ChunkNormalizationResult;
@@ -78,9 +79,6 @@ public class WrittenTextSourceService {
             entity.setSourceUrl(cleanUrl);
             entity.setUploadedAt(LocalDateTime.now());
             transcriptRepository.save(entity);
-            // Keep Episode.transcriptText null for TEXT_SOURCE so it only lives in admin-only EpisodeTranscript
-            episode.setTranscriptText(null);
-            episodeRepository.save(episode);
             saved = true;
         }
 
@@ -117,7 +115,9 @@ public class WrittenTextSourceService {
 
     public boolean isTextSource(Long episodeId, String optionalTranscriptOverride) {
         if (optionalTranscriptOverride != null && !optionalTranscriptOverride.isBlank()) return false;
-        return transcriptRepository.findByEpisodeId(episodeId).map(EpisodeTranscript::isTextSource).orElse(false);
+        return transcriptRepository.findSummaryByEpisodeId(episodeId)
+                .map(EpisodeTranscriptSummaryProjection::isTextSource)
+                .orElse(false);
     }
 
     public List<TranscriptChunk> buildChunksFromTranscript(EpisodeTranscript et, int episodeDurationSeconds) {
