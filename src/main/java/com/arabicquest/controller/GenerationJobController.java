@@ -2,6 +2,7 @@
 package com.arabicquest.controller;
 
 import com.arabicquest.model.GenerationJob;
+import com.arabicquest.repository.GenerationJobStatusProjection;
 import com.arabicquest.service.CrossModelQuizPipelineService;
 import com.arabicquest.service.GenerationJobService;
 import com.arabicquest.service.GenerationJobService.DuplicateEpisodeJobException;
@@ -53,17 +54,17 @@ public class GenerationJobController {
     public ResponseEntity<Map<String, Object>> getEpisodeGenerationJob(
             @PathVariable Long episodeId,
             @PathVariable Long jobId) {
-        GenerationJob job = jobService.getJobOrThrow(jobId);
-        if (!Objects.equals(job.getEpisode().getId(), episodeId)) {
+        GenerationJobStatusProjection job = jobService.getJobStatusOrThrow(jobId);
+        if (!Objects.equals(job.getEpisodeId(), episodeId)) {
             throw new IllegalArgumentException("Generation job does not belong to episode " + episodeId);
         }
-        return ResponseEntity.ok(jobService.toJobDto(job));
+        return ResponseEntity.ok(job.toDto());
     }
 
     @GetMapping("/generation-jobs/{jobId}")
     public ResponseEntity<Map<String, Object>> getGenerationJobById(@PathVariable Long jobId) {
-        GenerationJob job = jobService.getJobOrThrow(jobId);
-        return ResponseEntity.ok(jobService.toJobDto(job));
+        GenerationJobStatusProjection job = jobService.getJobStatusOrThrow(jobId);
+        return ResponseEntity.ok(job.toDto());
     }
 
     @PostMapping("/generation-jobs/{jobId}/cancel")

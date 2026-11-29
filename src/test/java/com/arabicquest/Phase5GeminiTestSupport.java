@@ -98,13 +98,25 @@ final class Phase5GeminiTestSupport {
     static Episode createCourseAndEpisode(
             TransactionTemplate tx, PlaylistRepository playlists, EpisodeRepository episodes,
             String ytId, String epTitle, int dur, String transcript) {
+        return createCourseAndEpisode(tx, playlists, episodes, null, ytId, epTitle, dur, transcript);
+    }
+
+    static Episode createCourseAndEpisode(
+            TransactionTemplate tx, PlaylistRepository playlists, EpisodeRepository episodes,
+            EpisodeTranscriptRepository transcripts,
+            String ytId, String epTitle, int dur, String transcript) {
         return tx.execute(st -> {
             Playlist p = new Playlist(ytId + " Course", ytId, "Test");
             p.setPublished(true);
             p = playlists.save(p);
             Episode ep = new Episode(p, 1, epTitle, "vid" + ytId.substring(Math.max(0, ytId.length() - 6)), dur);
-            ep.setTranscriptText(transcript);
-            return episodes.save(ep);
+            ep = episodes.save(ep);
+            if (transcript != null && !transcript.isBlank() && transcripts != null) {
+                EpisodeTranscript et = new EpisodeTranscript(ep, "UPLOAD", "[]", transcript,
+                        transcript.trim().split("\\s+").length, "PASS", "{\"passed\":true}");
+                transcripts.save(et);
+            }
+            return ep;
         });
     }
 

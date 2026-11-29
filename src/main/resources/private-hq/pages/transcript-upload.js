@@ -167,7 +167,8 @@
                 setFeedback(`Saved ${data.savedCount ?? 0} transcript(s). Rejected: ${data.rejectedCount ?? 0}.`, false);
                 if (confirmBtn) confirmBtn.style.display = 'none';
                 pendingUploadFiles = [];
-                await refreshSelectedEpisodeTranscriptStatus();
+                if (window.TranscriptStatusCache) window.TranscriptStatusCache.invalidate();
+                await refreshSelectedEpisodeTranscriptStatus(true);
             } else {
                 setFeedback(`Preview ready: ${matchedCount} matched, ${data.rejectedCount ?? 0} rejected/ambiguous. Confirm below to save.`, matchedCount === 0);
                 if (confirmBtn) confirmBtn.style.display = matchedCount > 0 ? 'inline-flex' : 'none';
@@ -205,14 +206,21 @@
         });
     }
 
-    async function refreshSelectedEpisodeTranscriptStatus() {
+    async function refreshSelectedEpisodeTranscriptStatus(forceRefresh) {
         const epSelect = document.getElementById('ai-episode-select');
         const box = document.getElementById('episode-transcript-gate-box');
         if (!epSelect || !epSelect.value || !box) return;
         try {
-            const res = await apiFetch(`/api/admin/episodes/${encodeURIComponent(epSelect.value)}/transcript`);
-            if (!res.ok) return;
-            const data = await res.json();
+            let data = null;
+            if (window.TranscriptStatusCache && typeof window.TranscriptStatusCache.getStatus === 'function') {
+                const cached = await window.TranscriptStatusCache.getStatus(epSelect.value, Boolean(forceRefresh));
+                if (!cached || !cached.ok) return;
+                data = cached.data;
+            } else {
+                const res = await apiFetch(`/api/admin/episodes/${encodeURIComponent(epSelect.value)}/transcript`);
+                if (!res.ok) return;
+                data = await res.json();
+            }
             clearElement(box);
             if (!data.hasTranscript) {
                 box.style.display = 'none';
@@ -243,7 +251,8 @@
                     await apiFetch(`/api/admin/episodes/${encodeURIComponent(epSelect.value)}/transcript/use-anyway`, {
                         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ useAnyway: true })
                     });
-                    await refreshSelectedEpisodeTranscriptStatus();
+                    if (window.TranscriptStatusCache) window.TranscriptStatusCache.invalidate(epSelect.value);
+                    await refreshSelectedEpisodeTranscriptStatus(true);
                 });
 
                 const videoBtn = document.createElement('button');

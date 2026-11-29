@@ -87,7 +87,6 @@ public class CrossModelQuizPipelineService {
             e.setPlainText(parsed.plainText()); e.setWordCount(parsed.wordCount()); e.setQualityStatus(qa.status());
             e.setQualityReport(transcriptQualityGate.toReportJson(qa)); e.setUseAnyway(!qa.passed()); e.setUploadedAt(LocalDateTime.now());
             e = transcriptRepository.save(e);
-            episode.setTranscriptText(parsed.plainText()); episodeRepository.save(episode);
             return Optional.of(e);
         } catch (Exception ex) { return Optional.empty(); }
     }
@@ -240,15 +239,14 @@ public class CrossModelQuizPipelineService {
             return transcriptParserService.buildMarkedChunks(p.cues(), p.plainText(), episode.getDurationSeconds());
         }
         Optional<EpisodeTranscript> opt = transcriptRepository.findByEpisodeId(episode.getId());
-        if (opt.isEmpty() && (episode.getTranscriptText() == null || episode.getTranscriptText().isBlank())) opt = autoAcquireTranscriptIfMissing(episode);
+        if (opt.isEmpty()) opt = autoAcquireTranscriptIfMissing(episode);
         if (opt.isPresent()) {
             EpisodeTranscript et = opt.get();
             if (!et.isUsableForGeneration()) return List.of();
             return et.isTextSource() ? writtenTextSourceService.buildChunksFromTranscript(et, episode.getDurationSeconds())
                     : transcriptParserService.buildMarkedChunks(transcriptParserService.fromCuesJson(et.getCuesJson()), et.getPlainText(), episode.getDurationSeconds());
         }
-        return (episode.getTranscriptText() != null && !episode.getTranscriptText().isBlank())
-                ? transcriptParserService.buildMarkedChunks(List.of(), episode.getTranscriptText(), episode.getDurationSeconds()) : List.of();
+        return List.of();
     }
 
     private Pass2Outcome runPass2Verification(

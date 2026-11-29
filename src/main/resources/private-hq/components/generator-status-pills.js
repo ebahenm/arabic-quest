@@ -26,34 +26,34 @@
         trPill.textContent = 'Transcript: checking...';
         bankPill.textContent = 'Bank: checking...';
 
+        var transcriptPromise = (window.TranscriptStatusCache && typeof window.TranscriptStatusCache.getStatus === 'function')
+            ? window.TranscriptStatusCache.getStatus(episodeId)
+            : doAdminFetch('/api/admin/episodes/' + encodeURIComponent(episodeId) + '/transcript').then(async function (r) {
+                return (r && r.ok) ? { ok: true, status: r.status, data: await r.json() } : { ok: false, status: r ? r.status : 'unknown', data: null };
+            });
+
         var settled = await Promise.allSettled([
-            doAdminFetch('/api/admin/episodes/' + encodeURIComponent(episodeId) + '/transcript'),
+            transcriptPromise,
             doAdminFetch('/api/admin/episodes/' + encodeURIComponent(episodeId) + '/question-bank?status=ALL&type=ALL&reportedOnly=false')
         ]);
 
-        // 1. Transcript pill (independent)
+        // 1. Transcript pill (independent, shared cache)
         if (settled[0].status === 'fulfilled') {
             var trRes = settled[0].value;
-            if (trRes && trRes.ok) {
-                try {
-                    var tr = await trRes.json();
-                    if (tr.hasTranscript) {
-                        trPill.className = 'gen-status-pill gen-status-ok';
-                        trPill.textContent = 'Transcript: saved (' + Number(tr.wordCount || 0).toLocaleString() + ' words)';
-                    } else {
-                        trPill.className = 'gen-status-pill gen-status-warn';
-                        trPill.textContent = 'No transcript yet: upload one in Transcripts';
-                    }
-                } catch (parseErr) {
-                    console.error('Transcript status JSON parse error:', parseErr);
-                    trPill.className = 'gen-status-pill gen-status-err';
-                    trPill.textContent = 'Transcript: error (invalid JSON)';
+            if (trRes && trRes.ok && trRes.data) {
+                var tr = trRes.data;
+                if (tr.hasTranscript) {
+                    trPill.className = 'gen-status-pill gen-status-ok';
+                    trPill.textContent = 'Transcript: saved (' + Number(tr.wordCount || 0).toLocaleString() + ' words)';
+                } else {
+                    trPill.className = 'gen-status-pill gen-status-warn';
+                    trPill.textContent = 'No transcript yet: upload one in Transcripts';
                 }
             } else {
                 var trCode = trRes ? trRes.status : 'unknown';
-                console.error('Transcript status HTTP error for episode ' + episodeId + ': HTTP ' + trCode);
+                console.error('Transcript status HTTP error for episode ' + episodeId + ': ' + trCode);
                 trPill.className = 'gen-status-pill gen-status-err';
-                trPill.textContent = 'Transcript: error (HTTP ' + trCode + ')';
+                trPill.textContent = trCode === 'invalid JSON' ? 'Transcript: error (invalid JSON)' : ('Transcript: error (HTTP ' + trCode + ')');
             }
         } else {
             console.error('Transcript status request failed:', settled[0].reason);

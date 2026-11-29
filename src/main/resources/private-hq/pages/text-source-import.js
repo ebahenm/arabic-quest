@@ -201,8 +201,12 @@
                 previewReadyForEpisodeId = null;
                 if (confirmBtn) confirmBtn.style.display = 'none';
                 setMsg(`✓ Saved ${data.sectionCount || 0} section(s) (${data.wordCount || 0} words) as TEXT_SOURCE • Quality Gate: ${data.qualityStatus}${reasons}`, data.qualityStatus !== 'PASS');
+                if (window.TranscriptStatusCache) window.TranscriptStatusCache.invalidate(episodeId);
                 if (typeof window.refreshSelectedEpisodeTranscriptStatus === 'function') {
-                    await window.refreshSelectedEpisodeTranscriptStatus();
+                    await window.refreshSelectedEpisodeTranscriptStatus(true);
+                }
+                if (window.GeneratorCardUi && typeof window.GeneratorCardUi.refreshEpisodeStatusLine === 'function') {
+                    window.GeneratorCardUi.refreshEpisodeStatusLine();
                 }
                 await refreshTextSourceForSelectedEpisode();
             } else {
@@ -257,7 +261,13 @@
             targetBanner.textContent = `Target Episode: ${selectedOpt.textContent}`;
         }
         try {
-            const meta = await window.AdminApi.fetchEpisodeTextSourceMeta(Number(epSelect.value));
+            let meta = null;
+            if (window.TranscriptStatusCache && typeof window.TranscriptStatusCache.getStatus === 'function') {
+                const cached = await window.TranscriptStatusCache.getStatus(epSelect.value);
+                meta = (cached && cached.ok) ? cached.data : null;
+            } else {
+                meta = await window.AdminApi.fetchEpisodeTextSourceMeta(Number(epSelect.value));
+            }
             if (!statusBox) return;
             if (!meta || !meta.hasTextSource) {
                 statusBox.style.display = 'none';
@@ -265,7 +275,7 @@
             }
             statusBox.style.display = 'block';
             const urlPart = meta.sourceUrl ? ` • Source URL note: ${meta.sourceUrl}` : '';
-            statusBox.textContent = `Stored Written Text Source: ${meta.sectionCount || 0} section(s), ${meta.wordCount || 0} words • Quality Gate: ${meta.qualityStatus}${urlPart}`;
+            statusBox.textContent = `Stored Written Text Source: ${meta.wordCount || 0} words • Quality Gate: ${meta.qualityStatus}${urlPart}`;
         } catch (_) {
             if (statusBox) statusBox.style.display = 'none';
         }

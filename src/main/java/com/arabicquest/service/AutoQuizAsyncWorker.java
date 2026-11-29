@@ -60,17 +60,6 @@ public class AutoQuizAsyncWorker {
             boolean topUpMode,
             Runnable releaseLock) {
         try {
-            if (transcriptRepository != null) {
-                Optional<EpisodeTranscript> opt = transcriptRepository.findByEpisodeId(episodeId);
-                if (opt.isPresent() && !opt.get().isUsableForGeneration()) {
-                    episodeRepository.findById(episodeId).ifPresent(ep -> {
-                        if (ep.getTranscriptText() != null) {
-                            ep.setTranscriptText(null);
-                            episodeRepository.save(ep);
-                        }
-                    });
-                }
-            }
             if (claudeClient != null && claudeClient.isConfigured() && pipelineService != null && !topUpMode) {
                 CrossModelQuizPipelineService.PipelineResult res = pipelineService.executePipeline(
                         episodeId, claudeClient.getModel(), null, true, "AUTO", null);

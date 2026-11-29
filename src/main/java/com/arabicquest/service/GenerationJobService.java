@@ -5,6 +5,7 @@ import com.arabicquest.model.Episode;
 import com.arabicquest.model.GenerationJob;
 import com.arabicquest.repository.EpisodeRepository;
 import com.arabicquest.repository.GenerationJobRepository;
+import com.arabicquest.repository.GenerationJobStatusProjection;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -185,6 +186,12 @@ public class GenerationJobService {
     public GenerationJob getJobOrThrow(Long jobId) {
         expireStaleActiveJobs();
         return jobRepository.findByIdWithEpisode(jobId)
+                .orElseThrow(() -> new IllegalArgumentException("Generation job not found: " + jobId));
+    }
+
+    public GenerationJobStatusProjection getJobStatusOrThrow(Long jobId) {
+        expireStaleActiveJobs();
+        return jobRepository.findStatusById(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("Generation job not found: " + jobId));
     }
 

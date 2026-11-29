@@ -1,11 +1,9 @@
 // Admin-only REST controller for previewing, uploading, and saving structured written text sources per episode.
 package com.arabicquest.controller;
 
-import com.arabicquest.model.Episode;
-import com.arabicquest.model.EpisodeTranscript;
 import com.arabicquest.repository.EpisodeRepository;
 import com.arabicquest.repository.EpisodeTranscriptRepository;
-import com.arabicquest.service.TranscriptParserService;
+import com.arabicquest.repository.EpisodeTranscriptSummaryProjection;
 import com.arabicquest.service.WrittenTextSourceService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,17 +21,14 @@ public class TextSourceImportController {
     private final WrittenTextSourceService writtenTextSourceService;
     private final EpisodeRepository episodeRepository;
     private final EpisodeTranscriptRepository transcriptRepository;
-    private final TranscriptParserService transcriptParserService;
 
     public TextSourceImportController(
             WrittenTextSourceService writtenTextSourceService,
             EpisodeRepository episodeRepository,
-            EpisodeTranscriptRepository transcriptRepository,
-            TranscriptParserService transcriptParserService) {
+            EpisodeTranscriptRepository transcriptRepository) {
         this.writtenTextSourceService = writtenTextSourceService;
         this.episodeRepository = episodeRepository;
         this.transcriptRepository = transcriptRepository;
-        this.transcriptParserService = transcriptParserService;
     }
 
     public record TextSourceImportRequest(String text, String sourceUrl, boolean confirmSave) {}
@@ -69,43 +64,29 @@ public class TextSourceImportController {
     @Transactional(readOnly = true)
     @GetMapping("/episodes/{episodeId}/text-source")
     public ResponseEntity<Map<String, Object>> getEpisodeTextSourceMeta(@PathVariable Long episodeId) {
-        Episode episode = episodeRepository.findById(episodeId)
-                .orElseThrow(() -> new IllegalArgumentException("Episode not found: " + episodeId));
-        Optional<EpisodeTranscript> opt = transcriptRepository.findByEpisodeId(episodeId);
+        if (!episodeRepository.existsById(episodeId)) {
+            throw new IllegalArgumentException("Episode not found: " + episodeId);
+        }
+        Optional<EpisodeTranscriptSummaryProjection> opt = transcriptRepository.findSummaryByEpisodeId(episodeId);
         if (opt.isEmpty() || !opt.get().isTextSource()) {
             return ResponseEntity.ok(Map.of(
-                    "episodeId", episode.getId(),
+                    "episodeId", episodeId,
                     "hasTextSource", false,
-                    "source", opt.map(EpisodeTranscript::getSource).orElse("NONE")
+                    "source", opt.map(EpisodeTranscriptSummaryProjection::getSource).orElse("NONE")
             ));
         }
-        EpisodeTranscript et = opt.get();
-        List<TranscriptParserService.Cue> cues = transcriptParserService.fromCuesJson(et.getCuesJson());
-        List<Map<String, Object>> sectionMeta = new ArrayList<>();
-        for (int i = 0; i < cues.size(); i++) {
-            TranscriptParserService.Cue c = cues.get(i);
-            String firstLine = c.text() != null ? c.text().split("\\R", 2)[0].replaceFirst("^Heading:\\s*", "") : ("Section " + (i + 1));
-            sectionMeta.add(Map.of(
-                    "index", i,
-                    "heading", firstLine,
-                    "startSeconds", c.startSeconds(),
-                    "startTimeFormatted", TranscriptParserService.formatMmSs(c.startSeconds()),
-                    "endSeconds", c.endSeconds()
-            ));
-        }
+        EpisodeTranscriptSummaryProjection s = opt.get();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("episodeId", episode.getId());
+        out.put("id", s.getId());
+        out.put("episodeId", s.getEpisodeId());
         out.put("hasTextSource", true);
-        out.put("source", et.getSource());
-        out.put("sourceUrl", et.getSourceUrl() != null ? et.getSourceUrl() : "");
-        out.put("wordCount", et.getWordCount());
-        out.put("qualityStatus", et.getQualityStatus());
-        out.put("qualityReport", et.getQualityReport());
-        out.put("useAnyway", et.isUseAnyway());
-        out.put("usableForGeneration", et.isUsableForGeneration());
-        out.put("sectionCount", sectionMeta.size());
-        out.put("sections", sectionMeta);
-        out.put("uploadedAt", et.getUploadedAt() != null ? et.getUploadedAt().toString() : null);
+        out.put("source", s.getSource());
+        out.put("sourceUrl", s.getSourceUrl() != null ? s.getSourceUrl() : "");
+        out.put("wordCount", s.safeWordCount());
+        out.put("qualityStatus", s.getQualityStatus());
+        out.put("useAnyway", s.isUseAnywayEnabled());
+        out.put("usableForGeneration", s.isUsableForGeneration());
+        out.put("uploadedAt", s.getUploadedAt() != null ? s.getUploadedAt().toString() : null);
         return ResponseEntity.ok(out);
     }
 }
