@@ -39,6 +39,8 @@ public class OpenAnswerReviewService {
     private final WatchProgressService watchProgressService;
     private final AiQuizService aiQuizService;
     private final SecureRandom secureRandom = new SecureRandom();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public OpenAnswerReviewService(
             OpenQuestionRepository openQuestionRepository,
@@ -212,6 +214,12 @@ public class OpenAnswerReviewService {
         Map<String, Object> bonusResult = checkCourseCompletionBonus(student, episode.getPlaylist());
         boolean bonusAwarded = (boolean) bonusResult.getOrDefault("bonusAwarded", false);
         BigDecimal bonusAmount = (BigDecimal) bonusResult.getOrDefault("bonusAmount", BigDecimal.ZERO);
+        BigDecimal newEarned = rewardCreated
+                ? episodeRewardClaimRepository.calculateTotalEpisodeRewardsByStudent(student.getId())
+                    .add(playlistBonusClaimRepository.calculateTotalBonusesByStudent(student.getId()))
+                : BigDecimal.ZERO;
+        NotificationDomainEvents.publishPassAndReflectionEventsSafely(
+                eventPublisher, student, episode, episodeRate, newEarned, rewardCreated, bonusAwarded, bonusAmount);
 
         return new OpenQuestionStudentResponse(
                 episode.getId(),

@@ -47,23 +47,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:phase16_part_a_db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
         "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.arabicquest.Phase16PartAStabilityAndSecurityTest$SqlGuardInspector",
-        "ADMIN_USERNAME=p16admin",
-        "ADMIN_PASSWORD=Phase16StrongPass!2026",
-        "ADMIN_SECRET_PATH=p16-secret-hq",
+        "ADMIN_USERNAME=p16admin", "ADMIN_PASSWORD=Phase16StrongPass!2026", "ADMIN_SECRET_PATH=p16-secret-hq",
         "JWT_SECRET=phase16-part-a-jwt-secret-key-with-high-entropy-over-32-chars",
-        "GEMINI_API_KEY=mock-gemini-key-p16",
-        "ANTHROPIC_API_KEY=mock-claude-key-p16"
+        "GEMINI_API_KEY=mock-gemini-key-p16", "ANTHROPIC_API_KEY=mock-claude-key-p16"
 })
 class Phase16PartAStabilityAndSecurityTest {
 
     public static class SqlGuardInspector implements StatementInspector {
         static final CopyOnWriteArrayList<String> QUERIES = new CopyOnWriteArrayList<>();
-
-        @Override
-        public String inspect(String sql) {
-            if (sql != null) QUERIES.add(sql.toLowerCase(Locale.ROOT));
-            return sql;
-        }
+        @Override public String inspect(String sql) { if (sql != null) QUERIES.add(sql.toLowerCase(Locale.ROOT)); return sql; }
     }
 
     @Autowired private MockMvc mockMvc;
@@ -146,10 +138,7 @@ class Phase16PartAStabilityAndSecurityTest {
         claudeClient.setRestTemplate(origClaudeRt);
         deepSeekClient.setApiKey("");
         autoApprovalPolicy.setAutoApproveSingleModel(false);
-        if (mockDeepSeekServer != null) {
-            mockDeepSeekServer.stop(0);
-            mockDeepSeekServer = null;
-        }
+        if (mockDeepSeekServer != null) { mockDeepSeekServer.stop(0); mockDeepSeekServer = null; }
     }
 
     @Test

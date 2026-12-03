@@ -27,6 +27,8 @@ public class StudentController {
     private final WatchProgressService watchProgressService;
     private final OpenAnswerReviewService openAnswerReviewService;
     private final QuestionBankService questionBankService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public StudentController(
             EpisodeRepository episodeRepository,
@@ -104,6 +106,12 @@ public class StudentController {
             @RequestBody(required = false) WatchHeartbeatRequest request) {
         WatchStatusResponse status = watchProgressService.recordHeartbeat(
                 userDetails.getUsername(), episodeId, request, betaUnlock);
+        if (status != null && status.quizUnlocked() && eventPublisher != null) {
+            userRepository.findByUsername(userDetails.getUsername()).ifPresent(st ->
+                    eventPublisher.publishEvent(new NotificationDomainEvents.StudentTriggerEvent(
+                            st.getId(), NotificationDomainEvents.QUIZ_READY, episodeId,
+                            "Quiz unlocked!", "You finished watching — your episode quiz is ready whenever you are.", true)));
+        }
         return ResponseEntity.ok(status);
     }
 

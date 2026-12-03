@@ -19,6 +19,8 @@ public class DiagnosticsTrackerService {
     private final Deque<ServerErrorEntry> serverErrors = new ConcurrentLinkedDeque<>();
     private final Deque<ClientErrorEntry> clientErrors = new ConcurrentLinkedDeque<>();
     private final Map<String, PayloadStat> endpointPayloads = new ConcurrentHashMap<>();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public record ServerErrorEntry(
             String correlationId,
@@ -68,6 +70,16 @@ public class DiagnosticsTrackerService {
                 Instant.now().toString()
         ));
         trimDeque(serverErrors);
+        if (status >= 500 && eventPublisher != null) {
+            try {
+                eventPublisher.publishEvent(new NotificationDomainEvents.AdminTriggerEvent(
+                        NotificationDomainEvents.SYSTEM_HEALTH_ALERT,
+                        null, null, null, null,
+                        "System health alert (HTTP " + status + " at " + (safePath.isEmpty() ? "/" : safePath) + "): " + safeMsg,
+                        Map.of("status", status, "path", safePath, "correlationId", correlationId != null ? correlationId : "err"),
+                        false));
+            } catch (Exception ignored) {}
+        }
     }
 
     public void recordClientError(String browser, String message) {

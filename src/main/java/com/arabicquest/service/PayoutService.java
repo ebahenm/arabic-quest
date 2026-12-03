@@ -34,18 +34,15 @@ public class PayoutService {
     private final EpisodeRepository episodeRepository;
     private final PlaylistRepository playlistRepository;
     private final AdminAuditEventRepository adminAuditEventRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public PayoutService(
-            UserRepository userRepository,
-            EpisodeRewardClaimRepository episodeRewardClaimRepository,
-            PlaylistBonusClaimRepository playlistBonusClaimRepository,
-            OpenAnswerSubmissionRepository openAnswerSubmissionRepository,
-            PayoutRepository payoutRepository,
-            BalanceAdjustmentRepository balanceAdjustmentRepository,
-            QuizAttemptRepository quizAttemptRepository,
-            WatchSessionRepository watchSessionRepository,
-            EpisodeRepository episodeRepository,
-            PlaylistRepository playlistRepository,
+            UserRepository userRepository, EpisodeRewardClaimRepository episodeRewardClaimRepository,
+            PlaylistBonusClaimRepository playlistBonusClaimRepository, OpenAnswerSubmissionRepository openAnswerSubmissionRepository,
+            PayoutRepository payoutRepository, BalanceAdjustmentRepository balanceAdjustmentRepository,
+            QuizAttemptRepository quizAttemptRepository, WatchSessionRepository watchSessionRepository,
+            EpisodeRepository episodeRepository, PlaylistRepository playlistRepository,
             AdminAuditEventRepository adminAuditEventRepository) {
         this.userRepository = userRepository;
         this.episodeRewardClaimRepository = episodeRewardClaimRepository;
@@ -112,7 +109,9 @@ public class PayoutService {
         payout.setPaidAt(LocalDateTime.now());
         payout.setVoided(false);
         payout.setPayoutType("REGULAR");
-        return payoutRepository.save(payout);
+        Payout saved = payoutRepository.save(payout);
+        notifyStudentPayoutSafely(student.getId());
+        return saved;
     }
 
     @Transactional
@@ -143,13 +142,19 @@ public class PayoutService {
         Payout saved = payoutRepository.save(payout);
         String cleanAdmin = (adminUsername != null && !adminUsername.isBlank()) ? adminUsername.trim() : "admin";
         adminAuditEventRepository.save(new AdminAuditEvent(
-                student.getId(),
-                student.getUsername(),
-                cleanAdmin,
-                "PAYOUT_" + resolvedType,
-                "Recorded $" + saved.getAmount() + " " + resolvedType + " payout (" + cleanNote + ")"
-        ));
+                student.getId(), student.getUsername(), cleanAdmin, "PAYOUT_" + resolvedType,
+                "Recorded $" + saved.getAmount() + " " + resolvedType + " payout (" + cleanNote + ")"));
+        notifyStudentPayoutSafely(student.getId());
         return saved;
+    }
+
+    private void notifyStudentPayoutSafely(Long studentId) {
+        if (eventPublisher == null || studentId == null) return;
+        try {
+            eventPublisher.publishEvent(new NotificationDomainEvents.StudentTriggerEvent(
+                    studentId, NotificationDomainEvents.PAYMENT_RECEIVED, null,
+                    "Payment recorded", "A payout has been recorded on your Turathtona account.", false));
+        } catch (Exception ignored) {}
     }
 
     @Transactional

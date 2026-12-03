@@ -36,19 +36,12 @@ public class AdminBackupService {
     private final ObjectMapper prettyMapper;
 
     public AdminBackupService(
-            PlaylistRepository playlistRepository,
-            EpisodeRepository episodeRepository,
-            UserRepository userRepository,
-            WatchSessionRepository watchSessionRepository,
-            QuizAttemptRepository quizAttemptRepository,
-            OpenAnswerSubmissionRepository openAnswerSubmissionRepository,
-            EpisodeRewardClaimRepository episodeRewardClaimRepository,
-            PlaylistBonusClaimRepository playlistBonusClaimRepository,
-            PayoutRepository payoutRepository,
-            BalanceAdjustmentRepository balanceAdjustmentRepository,
-            QuestionRepository questionRepository,
-            OpenQuestionRepository openQuestionRepository,
-            ObjectMapper objectMapper) {
+            PlaylistRepository playlistRepository, EpisodeRepository episodeRepository, UserRepository userRepository,
+            WatchSessionRepository watchSessionRepository, QuizAttemptRepository quizAttemptRepository,
+            OpenAnswerSubmissionRepository openAnswerSubmissionRepository, EpisodeRewardClaimRepository episodeRewardClaimRepository,
+            PlaylistBonusClaimRepository playlistBonusClaimRepository, PayoutRepository payoutRepository,
+            BalanceAdjustmentRepository balanceAdjustmentRepository, QuestionRepository questionRepository,
+            OpenQuestionRepository openQuestionRepository, ObjectMapper objectMapper) {
         this.playlistRepository = playlistRepository;
         this.episodeRepository = episodeRepository;
         this.userRepository = userRepository;
