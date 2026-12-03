@@ -27,3 +27,9 @@ Branch: `feature/neon-ux-transitions-and-qa`
 - [x] **Quiz Workflows, Live `%` & Review Inbox**: `AdminReviewQueueService`, `quiz-queue-and-inbox.js` ("Generate quizzes for the next 5 episodes" queue + status board, plain-language `% • Stage` progress, unified Review Inbox with approve/reject, "Approve all safe items", Undo toast, and `j`/`k` navigation), plus plain-language stage labels in `generation-job-ui.js`.
 - [x] **Runtime Toggles & Transcript Matching**: `RuntimeSetting`, `RuntimeSettingsService`, `runtime-settings-panel.js` (read-only non-secret config + live DB toggles for auto-generation & reminders without redeploy), and exact YouTube video ID prioritization across courses in `TranscriptController.matchEpisode`.
 - [x] **Part A Tests**: `Phase18PartAAdminUxTest` (102/102 tests passing, 0 failures).
+
+## Part B — Student Experience Upgrades
+- [x] **Home / "My Journey" & Motivation**: `StudentGoalProfile`, `StudentBadgeAward`, `StudentJourneyService`, `StudentJourneyController` (`/api/student/journey`, `/api/student/journey/weekly-goal`), and `static/student-journey.js` ("Continue Episode N" resume card, SVG per-course progress rings, passed timeline, streak counter, student-chosen weekly goal, cosmetic Badges view, and Favorites view).
+- [x] **Learning Value & Friendly Fail**: `StudentEpisodeNote`, `/api/student/episodes/{id}/recap` (post-pass "What you learned" from approved `evidence`, zero AI calls), `/api/student/episodes/{id}/notes` (private per-student notes), `QuizResultResponse.reviewTimestamps` (non-answer re-watch timestamps on fail), and `static/student-learning-extras.js`.
+- [x] **Installable PWA**: Static-shell-only `static/sw.js` (never caches `/api/**`), `static/offline.html`, and `static/student-pwa-install.js` (`beforeinstallprompt` + iPhone Safari instructions).
+- [x] **Part B Tests**: `Phase19PartBStudentExperienceTest` (105/105 tests passing, 0 failures).

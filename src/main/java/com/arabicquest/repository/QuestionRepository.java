@@ -27,6 +27,8 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     long countByStatus(QuestionStatus status);
 
+    List<Question> findByQuizEpisodeIdAndStatusAndActiveTrue(Long episodeId, QuestionStatus status);
+
     @Query("SELECT q FROM Question q JOIN FETCH q.quiz qz JOIN FETCH qz.episode e JOIN FETCH e.playlist " +
            "WHERE q.status = :status ORDER BY q.id ASC")
     List<Question> findByStatusWithEpisode(@Param("status") QuestionStatus status,

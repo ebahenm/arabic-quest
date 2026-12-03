@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline — Turathtona</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            background: #07111e;
+            color: #f8fafc;
+            font-family: system-ui, -apple-system, sans-serif;
+            box-sizing: border-box;
+        }
+        .card {
+            max-width: 400px;
+            width: 100%;
+            background: #0f1f33;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 16px;
+            padding: 1.75rem 1.4rem;
+            text-align: center;
+        }
+        h1 { font-size: 1.35rem; margin: 0 0 0.6rem; }
+        p { color: #cbd5e1; font-size: 0.94rem; line-height: 1.55; margin: 0 0 1.25rem; }
+        button {
+            min-height: 44px;
+            padding: 0.7rem 1.4rem;
+            border-radius: 10px;
+            border: none;
+            background: #10b981;
+            color: #052e16;
+            font-weight: 800;
+            font-size: 0.95rem;
+            cursor: pointer;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div style="font-size: 2.2rem; margin-bottom: 0.5rem;" aria-hidden="true">📡</div>
+        <h1>You're currently offline</h1>
+        <p>Turathtona needs an internet connection to stream videos and save your quiz progress. Check your connection and try again.</p>
+        <button type="button" onclick="window.location.reload()">Try Again</button>
+    </main>
+</body>
+</html>

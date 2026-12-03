@@ -1,10 +1,59 @@
-// Service worker handling encrypted Web Push notifications and click-to-open navigation for Turathtona students.
-self.addEventListener('install', function () {
+// Service worker: static-shell-only PWA cache (never caches /api/**), offline fallback page, and Web Push notifications.
+var SHELL_CACHE = 'turathtona-shell-v2';
+var SHELL_ASSETS = [
+    '/offline.html',
+    '/style.css',
+    '/mobile.css',
+    '/motion.css',
+    '/icon-192.png',
+    '/favicon-32x32.png'
+];
+
+self.addEventListener('install', function (event) {
+    event.waitUntil(
+        caches.open(SHELL_CACHE).then(function (cache) {
+            return cache.addAll(SHELL_ASSETS).catch(function () {});
+        })
+    );
     self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil(
+        caches.keys().then(function (keys) {
+            return Promise.all(keys.filter(function (k) { return k !== SHELL_CACHE; }).map(function (k) { return caches.delete(k); }));
+        }).then(function () { return self.clients.claim(); })
+    );
+});
+
+self.addEventListener('fetch', function (event) {
+    var req = event.request;
+    if (req.method !== 'GET') return;
+    var url = new URL(req.url);
+    // NEVER cache API requests or admin routes
+    if (url.origin !== self.location.origin || url.pathname.indexOf('/api/') === 0) {
+        return;
+    }
+    if (req.mode === 'navigate') {
+        event.respondWith(
+            fetch(req).catch(function () { return caches.match('/offline.html'); })
+        );
+        return;
+    }
+    var isShellAsset = SHELL_ASSETS.indexOf(url.pathname) !== -1;
+    if (isShellAsset) {
+        event.respondWith(
+            caches.match(req).then(function (cached) {
+                return cached || fetch(req).then(function (resp) {
+                    if (resp && resp.ok) {
+                        var clone = resp.clone();
+                        caches.open(SHELL_CACHE).then(function (c) { c.put(req, clone); });
+                    }
+                    return resp;
+                });
+            })
+        );
+    }
 });
 
 self.addEventListener('push', function (event) {
@@ -46,13 +95,9 @@ self.addEventListener('notificationclick', function (event) {
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (windowClients) {
             for (var i = 0; i < windowClients.length; i++) {
                 var client = windowClients[i];
-                if ('focus' in client) {
-                    return client.focus();
-                }
+                if ('focus' in client) return client.focus();
             }
-            if (self.clients.openWindow) {
-                return self.clients.openWindow(targetUrl);
-            }
+            if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
         })
     );
 });
