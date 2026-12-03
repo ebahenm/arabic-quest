@@ -47,6 +47,9 @@ public class AuthController {
     @Value("${GOOGLE_CLIENT_ID:}")
     private String configuredGoogleClientId;
 
+    @Value("${spring.profiles.active:dev}")
+    private String activeProfile = "dev";
+
     public AuthController(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -387,6 +390,9 @@ public class AuthController {
     }
 
     private boolean isSecureRequest(HttpServletRequest request) {
+        if (activeProfile != null && activeProfile.toLowerCase().contains("prod")) {
+            return true;
+        }
         if (request.isSecure()) {
             return true;
         }

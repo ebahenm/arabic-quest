@@ -415,9 +415,12 @@ public class AdminController {
 
     @Transactional(readOnly = true)
     @GetMapping("/attempts")
-    public ResponseEntity<List<AttemptAdminViewResponse>> getAllAttempts() {
+    public ResponseEntity<List<AttemptAdminViewResponse>> getAllAttempts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "200") int limit) {
+        org.springframework.data.domain.Pageable pg = org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.max(1, Math.min(500, limit)));
         List<AttemptAdminViewResponse> list = quizAttemptRepository
-                .findAllWithStudentAndEpisodeOrderByAttemptedAtDesc()
+                .findAllWithStudentAndEpisodeOrderByAttemptedAtDesc(pg)
                 .stream()
                 .map(AttemptAdminViewResponse::from)
                 .toList();
@@ -426,9 +429,12 @@ public class AdminController {
 
     @Transactional(readOnly = true)
     @GetMapping("/payouts")
-    public ResponseEntity<List<PayoutResponse>> getAllPayouts() {
+    public ResponseEntity<List<PayoutResponse>> getAllPayouts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "200") int limit) {
+        org.springframework.data.domain.Pageable pg = org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.max(1, Math.min(500, limit)));
         List<PayoutResponse> list = payoutRepository
-                .findAllWithStudentOrderByCreatedAtDesc()
+                .findAllWithStudentOrderByCreatedAtDesc(pg)
                 .stream()
                 .map(PayoutResponse::from)
                 .toList();
@@ -604,8 +610,8 @@ public class AdminController {
             existing.setYoutubeVideoId(cleanVideoId);
             existing.setDurationSeconds(request.getDurationSeconds() != null ? request.getDurationSeconds() : 1800);
             existing.setArchived(false);
-            existing.setVocabularyJson(null);
             saved = episodeRepository.save(existing);
+            episodeRepository.updateVocabularyJsonById(saved.getId(), null);
         } else {
             Episode episode = new Episode(
                     playlist,
@@ -631,8 +637,10 @@ public class AdminController {
 
     @GetMapping("/open-answers")
     public ResponseEntity<List<OpenAnswerAdminViewResponse>> listOpenAnswers(
-            @RequestParam(required = false, defaultValue = "ALL") String status) {
-        return ResponseEntity.ok(openAnswerReviewService.listSubmissionsForAdmin(status));
+            @RequestParam(required = false, defaultValue = "ALL") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "200") int limit) {
+        return ResponseEntity.ok(openAnswerReviewService.listSubmissionsForAdmin(status, page, limit));
     }
 
     @PostMapping("/open-answers/{submissionId}/approve")

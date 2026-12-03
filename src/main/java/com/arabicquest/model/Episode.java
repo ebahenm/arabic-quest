@@ -32,10 +32,6 @@ public class Episode {
     @Column(name = "duration_seconds")
     private Integer durationSeconds = 1800;
 
-    @JsonIgnore
-    @Column(name = "vocabulary_json", columnDefinition = "TEXT")
-    private String vocabularyJson;
-
     @Column(name = "archived")
     private Boolean archived = false;
 
@@ -136,14 +132,6 @@ public class Episode {
 
     public void setDurationSeconds(Integer durationSeconds) {
         this.durationSeconds = durationSeconds;
-    }
-
-    public String getVocabularyJson() {
-        return vocabularyJson;
-    }
-
-    public void setVocabularyJson(String vocabularyJson) {
-        this.vocabularyJson = vocabularyJson;
     }
 
     public boolean isArchived() {

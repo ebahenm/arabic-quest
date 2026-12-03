@@ -1056,10 +1056,11 @@ public class AiQuizService {
 
     @Transactional(readOnly = true)
     public List<Map<String, String>> getVocabularyGuide(Long episodeId) {
-        Episode episode = episodeRepository.findById(episodeId)
-                .orElseThrow(() -> new IllegalArgumentException("Episode not found: " + episodeId));
+        if (!episodeRepository.existsById(episodeId)) {
+            throw new IllegalArgumentException("Episode not found: " + episodeId);
+        }
 
-        String cachedJson = episode.getVocabularyJson();
+        String cachedJson = episodeRepository.findVocabularyJsonById(episodeId);
         if (cachedJson == null || cachedJson.isBlank()) {
             return Collections.emptyList();
         }

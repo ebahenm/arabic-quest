@@ -85,7 +85,14 @@ public class AdminStudentToolsController {
     }
 
     @GetMapping("/audit-events")
-    public ResponseEntity<List<AdminAuditEvent>> listAuditEvents(@RequestParam(required = false) Long studentId) {
-        return ResponseEntity.ok(adminStudentToolsService.listAuditEvents(studentId));
+    public ResponseEntity<List<AdminAuditEvent>> listAuditEvents(
+            @RequestParam(required = false) Long studentId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "200") int limit) {
+        List<AdminAuditEvent> all = adminStudentToolsService.listAuditEvents(studentId);
+        int safeLimit = Math.max(1, Math.min(500, limit));
+        int from = Math.min(all.size(), Math.max(0, page) * safeLimit);
+        int to = Math.min(all.size(), from + safeLimit);
+        return ResponseEntity.ok(all.subList(from, to));
     }
 }

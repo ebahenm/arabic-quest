@@ -1,15 +1,23 @@
-// Maps validation, security, rate-limit, and AI provider exceptions to safe JSON error responses.
+// Maps exceptions to consistent, secret-sanitized JSON error responses with correlation IDs and zero stack traces.
 package com.arabicquest.config;
 
+import com.arabicquest.service.AiErrorSanitizer;
+import com.arabicquest.service.DatabaseAvailabilityService;
+import com.arabicquest.service.DiagnosticsTrackerService;
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -22,21 +30,39 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private final DiagnosticsTrackerService diagnosticsTracker;
+    private final DatabaseAvailabilityService databaseAvailabilityService;
+
+    @Autowired
+    public GlobalExceptionHandler(
+            DiagnosticsTrackerService diagnosticsTracker,
+            DatabaseAvailabilityService databaseAvailabilityService) {
+        this.diagnosticsTracker = diagnosticsTracker;
+        this.databaseAvailabilityService = databaseAvailabilityService;
+    }
+
+    public GlobalExceptionHandler() {
+        this(null, null);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(fe ->
                 fieldErrors.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
-
         String firstError = fieldErrors.values().stream().findFirst().orElse("Invalid request payload");
+        Map<String, Object> body = baseBody(HttpStatus.BAD_REQUEST, firstError, firstError, newCorrelationId());
+        body.put("fields", fieldErrors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", firstError, "fields", fieldErrors));
+                .header("X-Correlation-Id", String.valueOf(body.get("correlationId")))
+                .body(body);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -45,8 +71,7 @@ public class GlobalExceptionHandler {
                 .map(cv -> cv.getMessage())
                 .findFirst()
                 .orElse("Validation error");
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", msg));
+        return buildJsonError(HttpStatus.BAD_REQUEST, msg, msg);
     }
 
     @ExceptionHandler({
@@ -55,84 +80,135 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class
     })
     public ResponseEntity<Map<String, Object>> handleMalformedRequest(Exception ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", "Malformed or invalid request parameters"));
+        String msg = "Malformed or invalid request parameters";
+        return buildJsonError(HttpStatus.BAD_REQUEST, msg, "Please check your input and try again.");
     }
 
     @ExceptionHandler(AiProviderClientException.class)
     public ResponseEntity<Map<String, Object>> handleAiProviderClientError(AiProviderClientException ex) {
-        String msg = ex.getMessage() != null ? ex.getMessage() : "AI provider rejected request";
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", msg));
+        String msg = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : "AI provider rejected request");
+        return buildJsonError(HttpStatus.BAD_REQUEST, msg, msg);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
-        String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid argument";
+        String msg = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : "Invalid argument");
         HttpStatus status = msg.toLowerCase().contains("not found") ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
-        return ResponseEntity.status(status).body(Map.of("error", msg));
+        return buildJsonError(status, msg, msg);
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex) {
-        String msg = ex.getMessage() != null ? ex.getMessage() : "Operation cannot be completed in current state";
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", msg));
+        String msg = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : "Operation cannot be completed in current state");
+        return buildJsonError(HttpStatus.CONFLICT, msg, msg);
     }
 
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<Map<String, Object>> handleSecurity(SecurityException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(Map.of("error", ex.getMessage() != null ? ex.getMessage() : "Forbidden"));
+        String msg = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : "Forbidden");
+        return buildJsonError(HttpStatus.FORBIDDEN, msg, msg);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(Map.of("error", "Access denied"));
+        return buildJsonError(HttpStatus.FORBIDDEN, "Access denied", "You do not have permission to perform this action.");
     }
 
     @ExceptionHandler(com.arabicquest.service.AiUsageGuard.AiCostCapExceededException.class)
     public ResponseEntity<Map<String, Object>> handleAiCostCapExceeded(com.arabicquest.service.AiUsageGuard.AiCostCapExceededException ex) {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(Map.of("error", ex.getMessage() != null ? ex.getMessage() : "Daily AI usage cap reached."));
+        String msg = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : "Daily AI usage cap reached.");
+        return buildJsonError(HttpStatus.TOO_MANY_REQUESTS, msg, msg);
     }
 
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<Map<String, Object>> handleTooManyRequests(TooManyRequestsException ex) {
+        String corr = newCorrelationId();
+        String msg = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : "Too many requests. Please wait a moment.");
+        Map<String, Object> body = baseBody(HttpStatus.TOO_MANY_REQUESTS, msg, msg, corr);
+        body.put("retryAfterSeconds", ex.getRetryAfterSeconds());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
-                .body(Map.of(
-                        "error", ex.getMessage(),
-                        "retryAfterSeconds", ex.getRetryAfterSeconds()
-                ));
+                .header("X-Correlation-Id", corr)
+                .body(body);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
         log.warn("Database constraint violation ({})", ex.getClass().getSimpleName());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", "A record with those details already exists or conflicts with existing data"));
+        String msg = "A record with those details already exists or conflicts with existing data";
+        return buildJsonError(HttpStatus.CONFLICT, msg, msg);
+    }
+
+    @ExceptionHandler({DataAccessException.class, TransactionException.class, PersistenceException.class})
+    public ResponseEntity<Map<String, Object>> handleDatabaseUnavailable(Exception ex, HttpServletRequest req) {
+        String corr = newCorrelationId();
+        if (databaseAvailabilityService != null) {
+            databaseAvailabilityService.markUnavailable(ex);
+        }
+        if (diagnosticsTracker != null) {
+            diagnosticsTracker.recordServerError(corr, 503, req != null ? req.getRequestURI() : "/", DatabaseAvailabilityService.sanitizeDbError(ex));
+        }
+        log.warn("Database unavailable [corr={}]: {}", corr, DatabaseAvailabilityService.sanitizeDbError(ex));
+        Map<String, Object> body = baseBody(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "We'll be back soon. Service is temporarily reconnecting.",
+                "We'll be back soon. Please try again in a moment.",
+                corr);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "15")
+                .header("X-Correlation-Id", corr)
+                .body(body);
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<Map<String, Object>> handleNotFound(Exception ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("error", "Resource not found"));
+        return buildJsonError(HttpStatus.NOT_FOUND, "Resource not found", "The requested page or resource could not be found.");
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<Map<String, Object>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
-        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(Map.of("error", "HTTP method not allowed"));
+        return buildJsonError(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method not allowed", "That action is not supported.");
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
+    public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex, HttpServletRequest req) {
         if (ex instanceof ErrorResponse errResp) {
-            return ResponseEntity.status(errResp.getStatusCode())
-                    .body(Map.of("error", errResp.getBody().getDetail() != null ? errResp.getBody().getDetail() : "Request error"));
+            HttpStatus st = HttpStatus.resolve(errResp.getStatusCode().value());
+            String detail = errResp.getBody().getDetail() != null ? AiErrorSanitizer.sanitizeText(errResp.getBody().getDetail()) : "Request error";
+            return buildJsonError(st != null ? st : HttpStatus.BAD_REQUEST, detail, detail);
         }
-        log.error("Unhandled server exception", ex);
+        String corr = newCorrelationId();
+        String safeLog = AiErrorSanitizer.sanitizeText(ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+        log.error("Unhandled server exception [corr={}]: {} ({})", corr, safeLog, ex.getClass().getSimpleName());
+        if (diagnosticsTracker != null) {
+            diagnosticsTracker.recordServerError(corr, 500, req != null ? req.getRequestURI() : "/", safeLog);
+        }
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", "An unexpected server error occurred"));
+                .header("X-Correlation-Id", corr)
+                .body(baseBody(
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        "An unexpected server error occurred",
+                        "Something went wrong on our end. Please try again shortly (Ref: " + corr + ").",
+                        corr));
+    }
+
+    private ResponseEntity<Map<String, Object>> buildJsonError(HttpStatus status, String error, String friendlyMessage) {
+        String corr = newCorrelationId();
+        return ResponseEntity.status(status)
+                .header("X-Correlation-Id", corr)
+                .body(baseBody(status, error, friendlyMessage, corr));
+    }
+
+    private static Map<String, Object> baseBody(HttpStatus status, String error, String message, String correlationId) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", error);
+        body.put("message", message);
+        body.put("correlationId", correlationId);
+        body.put("status", status.value());
+        return body;
+    }
+
+    public static String newCorrelationId() {
+        return "err-" + UUID.randomUUID().toString().substring(0, 8);
     }
 }

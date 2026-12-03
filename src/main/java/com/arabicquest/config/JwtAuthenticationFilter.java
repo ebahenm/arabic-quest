@@ -28,10 +28,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final DatabaseMaintenanceFilter maintenanceFilter;
+    private final com.arabicquest.service.DatabaseAvailabilityService availabilityService;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            DatabaseMaintenanceFilter maintenanceFilter,
+            com.arabicquest.service.DatabaseAvailabilityService availabilityService) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.maintenanceFilter = maintenanceFilter;
+        this.availabilityService = availabilityService;
+    }
+
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+        this(jwtService, userRepository, null, null);
     }
 
     @Override
@@ -73,7 +86,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     Optional<JwtService.JwtClaims> claimsOpt = jwtService.verifyToken(token);
                     if (claimsOpt.isPresent()) {
                         JwtService.JwtClaims claims = claimsOpt.get();
-                        User user = userRepository.findByUsername(claims.username()).orElse(null);
+                        User user;
+                        try {
+                            user = userRepository.findByUsername(claims.username()).orElse(null);
+                        } catch (RuntimeException dbEx) {
+                            if (availabilityService != null) {
+                                availabilityService.markUnavailable(dbEx);
+                            }
+                            if (maintenanceFilter != null) {
+                                maintenanceFilter.writeUnavailableResponse(request, response);
+                                return;
+                            }
+                            throw dbEx;
+                        }
                         if (user != null && user.isEnabled() && user.getTokenVersion() == claims.tokenVersion()) {
                             UserDetails userDetails = new org.springframework.security.core.userdetails.User(
                                     user.getUsername(),

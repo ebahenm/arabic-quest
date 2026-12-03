@@ -39,6 +39,8 @@ public class GenerationJobService {
     private final ExecutorService singleWorkerExecutor;
     private final ConcurrentHashMap<Long, CompletableFuture<GenerationJob>> jobFutures = new ConcurrentHashMap<>();
     private final Set<Long> cancelledJobIds = ConcurrentHashMap.newKeySet();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Value("${AUTO_QUIZ_GENERATION_ENABLED:${app.quiz.auto-generate-enabled:true}}")
     private boolean autoQuizGenerationEnabled = true;
@@ -73,23 +75,27 @@ public class GenerationJobService {
     public void setAutoQuizGenerationEnabled(boolean enabled) { this.autoQuizGenerationEnabled = enabled; }
     public boolean isAutoQuizGenerationEnabled() { return autoQuizGenerationEnabled; }
 
-    @EventListener(ApplicationReadyEvent.class)
     public int recoverStaleRunningJobs() {
-        Integer count = requiresNewTx.execute(st -> {
-            List<GenerationJob> stale = jobRepository.findByStatusIn(List.of("RUNNING"));
-            LocalDateTime now = LocalDateTime.now();
-            for (GenerationJob job : stale) {
-                job.setStatus("FAILED");
-                job.setStage("FAILED");
-                job.setSanitizedError("Server restarted while generation job was running. Click Retry to run again.");
-                job.setCompletedAt(now);
-                job.setUpdatedAt(now);
-                jobRepository.save(job);
-            }
-            if (!stale.isEmpty()) log.warn("Marked {} stale RUNNING generation job(s) as FAILED on startup.", stale.size());
-            return stale.size();
-        });
-        return count != null ? count : 0;
+        try {
+            Integer count = requiresNewTx.execute(st -> {
+                List<GenerationJob> stale = jobRepository.findByStatusIn(List.of("RUNNING"));
+                LocalDateTime now = LocalDateTime.now();
+                for (GenerationJob job : stale) {
+                    job.setStatus("FAILED");
+                    job.setStage("FAILED");
+                    job.setSanitizedError("Server restarted while generation job was running. Click Retry to run again.");
+                    job.setCompletedAt(now);
+                    job.setUpdatedAt(now);
+                    jobRepository.save(job);
+                }
+                if (!stale.isEmpty()) log.warn("Marked {} stale RUNNING generation job(s) as FAILED on startup.", stale.size());
+                return stale.size();
+            });
+            return count != null ? count : 0;
+        } catch (Exception ex) {
+            log.warn("Skipped stale job recovery until database is reachable: {}", ex.getClass().getSimpleName());
+            return 0;
+        }
     }
 
     public int expireStaleActiveJobs() {
@@ -219,11 +225,7 @@ public class GenerationJobService {
             GenerationJob j = jobRepository.findByIdWithEpisode(jobId).orElseThrow();
             if (!ACTIVE_STATUSES.contains(j.getStatus())) return j;
             LocalDateTime now = LocalDateTime.now();
-            j.setStatus("RUNNING");
-            j.setStage("PASS_1_WRITER");
-            j.setProgress(10);
-            j.setStartedAt(now);
-            j.setUpdatedAt(now);
+            j.setStatus("RUNNING"); j.setStage("PASS_1_WRITER"); j.setProgress(10); j.setStartedAt(now); j.setUpdatedAt(now);
             return jobRepository.save(j);
         });
         if (running == null || !"RUNNING".equals(running.getStatus())) return running;
@@ -236,12 +238,8 @@ public class GenerationJobService {
                 GenerationJob j = jobRepository.findByIdWithEpisode(jobId).orElseThrow();
                 if (cancelledJobIds.contains(jobId) || "FAILED".equals(j.getStatus())) return j;
                 LocalDateTime now = LocalDateTime.now();
-                j.setStatus("DONE");
-                j.setStage("COMPLETED");
-                j.setProgress(100);
-                j.setSavedCount(result.savedMcqs());
-                j.setCompletedAt(now);
-                j.setUpdatedAt(now);
+                j.setStatus("DONE"); j.setStage("COMPLETED"); j.setProgress(100);
+                j.setSavedCount(result.savedMcqs()); j.setCompletedAt(now); j.setUpdatedAt(now);
                 return jobRepository.save(j);
             });
         } catch (Throwable t) {
@@ -250,6 +248,15 @@ public class GenerationJobService {
             String sanitized = AiErrorSanitizer.sanitizeText(
                     rawMsg, geminiTextClient.getApiKey(), claudeClient.getApiKey());
             log.warn("Generation job #{} failed: {}", jobId, sanitized);
+            if (!cancelledJobIds.contains(jobId) && eventPublisher != null) {
+                try {
+                    eventPublisher.publishEvent(new NotificationDomainEvents.AdminTriggerEvent(
+                            NotificationDomainEvents.GENERATION_JOB_FAILED, null, null,
+                            running.getEpisode().getId(), running.getEpisode().getTitle(),
+                            "Quiz generation job #" + jobId + " failed for '" + running.getEpisode().getTitle() + "': " + sanitized,
+                            Map.of("jobId", jobId, "episodeId", running.getEpisode().getId(), "writerModel", running.getWriterModel()), false));
+                } catch (Exception ignored) {}
+            }
             return requiresNewTx.execute(st -> {
                 GenerationJob j = jobRepository.findByIdWithEpisode(jobId).orElseThrow();
                 LocalDateTime now = LocalDateTime.now();

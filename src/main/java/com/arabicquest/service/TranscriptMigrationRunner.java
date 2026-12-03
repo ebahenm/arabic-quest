@@ -48,7 +48,7 @@ public class TranscriptMigrationRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        migrateLegacyEpisodeTranscripts();
+        // Triggered safely by StartupBackgroundBootstrapService (immediately if DB is up, or retried in background when DB recovers).
     }
 
     public MigrationSummary migrateLegacyEpisodeTranscripts() {

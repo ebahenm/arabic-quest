@@ -17,6 +17,9 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     @Query("SELECT qa FROM QuizAttempt qa JOIN FETCH qa.student JOIN FETCH qa.episode ORDER BY qa.attemptedAt DESC, qa.id DESC")
     List<QuizAttempt> findAllWithStudentAndEpisodeOrderByAttemptedAtDesc();
 
+    @Query("SELECT qa FROM QuizAttempt qa JOIN FETCH qa.student JOIN FETCH qa.episode ORDER BY qa.attemptedAt DESC, qa.id DESC")
+    List<QuizAttempt> findAllWithStudentAndEpisodeOrderByAttemptedAtDesc(org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT qa FROM QuizAttempt qa JOIN FETCH qa.student JOIN FETCH qa.episode WHERE qa.student.id = :studentId ORDER BY qa.attemptedAt DESC")
     List<QuizAttempt> findByStudentIdOrderByAttemptedAtDesc(@Param("studentId") Long studentId);
 

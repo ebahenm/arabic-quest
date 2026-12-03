@@ -14,6 +14,8 @@ import java.util.Map;
 public class AdminStudentQuizUnlockController {
 
     private final AdminStudentToolsService adminStudentToolsService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public AdminStudentQuizUnlockController(AdminStudentToolsService adminStudentToolsService) {
         this.adminStudentToolsService = adminStudentToolsService;
@@ -29,6 +31,12 @@ public class AdminStudentQuizUnlockController {
             @RequestBody(required = false) UnlockQuizRequest request) {
         String adminUser = userDetails != null ? userDetails.getUsername() : "admin";
         String reason = request != null ? request.reason() : null;
-        return ResponseEntity.ok(adminStudentToolsService.unlockEpisodeQuiz(studentId, episodeId, adminUser, reason));
+        Map<String, Object> res = adminStudentToolsService.unlockEpisodeQuiz(studentId, episodeId, adminUser, reason);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new com.arabicquest.service.NotificationDomainEvents.StudentTriggerEvent(
+                    studentId, com.arabicquest.service.NotificationDomainEvents.QUIZ_READY, episodeId,
+                    "Quiz unlocked!", "Your episode quiz has been unlocked and is ready to take.", true));
+        }
+        return ResponseEntity.ok(res);
     }
 }
