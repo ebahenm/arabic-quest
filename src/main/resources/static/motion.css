@@ -1,0 +1,151 @@
+/* Turathtona Lightweight Motion & Accessibility System (transform & opacity ONLY, prefers-reduced-motion aware) */
+:root {
+    --motion-fast: 140ms;
+    --motion-med: 220ms;
+    --motion-slow: 340ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* View Transition API gentle crossfade/slide */
+::view-transition-old(root) {
+    animation: aq-vt-out var(--motion-fast) var(--ease-in-out) both;
+}
+::view-transition-new(root) {
+    animation: aq-vt-in var(--motion-med) var(--ease-out) both;
+}
+
+@keyframes aq-vt-out {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes aq-vt-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Fallback view transition class */
+.aq-view-enter {
+    animation: aq-vt-in var(--motion-med) var(--ease-out) both;
+}
+
+/* Card hover & press micro-interactions (transform & opacity only) */
+.course-card,
+.episode-item,
+.admin-card-section,
+.aq-journey-section button {
+    transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+}
+.course-card:hover,
+.episode-item:hover {
+    transform: translateY(-2px);
+}
+.course-card:active,
+.episode-item:active,
+.btn-primary:active,
+.btn-ghost:active {
+    transform: scale(0.98);
+}
+
+/* Smooth tab panel entrance & episode window expand/collapse */
+.admin-tab-panel.active {
+    animation: aq-vt-in var(--motion-med) var(--ease-out) both;
+}
+details[open] > *:not(summary) {
+    animation: aq-vt-in var(--motion-fast) var(--ease-out) both;
+}
+
+/* Animated tab indicator bar */
+.admin-tabs-nav {
+    position: relative;
+}
+.aq-tab-indicator {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    width: 100px;
+    border-radius: 999px;
+    background: var(--gold, #f59e0b);
+    transform-origin: left center;
+    transition: transform var(--motion-med) var(--ease-out);
+    pointer-events: none;
+}
+
+/* Toast & Modal enter/exit */
+.aq-toast {
+    animation: aq-toast-in var(--motion-med) var(--ease-out) both;
+}
+@keyframes aq-toast-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-dialog {
+    animation: aq-modal-in var(--motion-med) var(--ease-out) both;
+}
+@keyframes aq-modal-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Skeleton loader (opacity pulse only, zero layout shift) */
+.aq-skeleton {
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.16);
+    animation: aq-skel-pulse 1.3s var(--ease-in-out) infinite alternate;
+}
+@keyframes aq-skel-pulse {
+    from { opacity: 0.45; }
+    to { opacity: 0.9; }
+}
+
+/* Lightweight celebration burst particles (transform & opacity only) */
+.aq-celebration-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10500;
+    overflow: hidden;
+}
+.aq-celebration-dot {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    animation: aq-burst 1.2s var(--ease-out) forwards;
+}
+@keyframes aq-burst {
+    0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -120px)) scale(0.4) rotate(220deg); }
+}
+
+/* Accessibility: clear keyboard focus rings & 44px mobile tap targets, 0px horizontal overflow */
+:focus-visible {
+    outline: 2px solid #f59e0b;
+    outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+    html, body {
+        overflow-x: clip;
+        max-width: 100%;
+    }
+    button, .btn-primary, .btn-ghost, .admin-tab-btn, select, input[type="checkbox"] {
+        min-height: 44px;
+    }
+}
+
+/* Respect user motion preferences strictly */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .aq-celebration-layer {
+        display: none !important;
+    }
+}

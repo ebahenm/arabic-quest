@@ -33,3 +33,7 @@ Branch: `feature/neon-ux-transitions-and-qa`
 - [x] **Learning Value & Friendly Fail**: `StudentEpisodeNote`, `/api/student/episodes/{id}/recap` (post-pass "What you learned" from approved `evidence`, zero AI calls), `/api/student/episodes/{id}/notes` (private per-student notes), `QuizResultResponse.reviewTimestamps` (non-answer re-watch timestamps on fail), and `static/student-learning-extras.js`.
 - [x] **Installable PWA**: Static-shell-only `static/sw.js` (never caches `/api/**`), `static/offline.html`, and `static/student-pwa-install.js` (`beforeinstallprompt` + iPhone Safari instructions).
 - [x] **Part B Tests**: `Phase19PartBStudentExperienceTest` (105/105 tests passing, 0 failures).
+
+## Part C — Fancy Lightweight Transitions (Student & Admin)
+- [x] **Motion System & Micro-Interactions**: `static/motion.css` (CSS duration/easing variables, strictly `transform`/`opacity`-only transitions, `@media (prefers-reduced-motion: reduce)`, card press/hover, animated tab indicator, toast/modal enter, opacity-only skeleton loaders, lightweight `<5 KB` pass celebration, `:focus-visible` outlines, `44px` mobile tap targets, `0px` horizontal overflow via `overflow-x: clip`) and `static/motion.js` (`TurathtonaMotion`: `startViewTransition` with fade fallback, `animateCountUp`, `celebratePass`, `bindTabIndicator`), wired into `static/index.html` and `private-hq/admin.html`.
+- [x] **Part C Tests**: `Phase20PartCMotionAndComplianceTest` (107/107 tests passing, 0 failures).
