@@ -37,3 +37,8 @@ Branch: `feature/neon-ux-transitions-and-qa`
 ## Part C — Fancy Lightweight Transitions (Student & Admin)
 - [x] **Motion System & Micro-Interactions**: `static/motion.css` (CSS duration/easing variables, strictly `transform`/`opacity`-only transitions, `@media (prefers-reduced-motion: reduce)`, card press/hover, animated tab indicator, toast/modal enter, opacity-only skeleton loaders, lightweight `<5 KB` pass celebration, `:focus-visible` outlines, `44px` mobile tap targets, `0px` horizontal overflow via `overflow-x: clip`) and `static/motion.js` (`TurathtonaMotion`: `startViewTransition` with fade fallback, `animateCountUp`, `celebratePass`, `bindTabIndicator`), wired into `static/index.html` and `private-hq/admin.html`.
 - [x] **Part C Tests**: `Phase20PartCMotionAndComplianceTest` (107/107 tests passing, 0 failures).
+
+## Part D — Documentation, Accessibility & Final QA
+- [x] **Docs & Runbook**: Updated `README.md`, created `docs/RUNBOOK.md` (site-down recovery, Render logs, Neon quota check, redeploy, backup export & restore), created `CHANGELOG.md`, and expanded `docs/MOBILE_TEST_CHECKLIST.md` for Samsung Internet & iPhone Safari (`360px–430px`).
+- [x] **Accessibility & QA**: Verified `:focus-visible` states, `44px` mobile tap targets, `overflow-x: clip`, `prefers-reduced-motion`, zero `innerHTML`, and `<300`-line modular files across all new code.
+- [x] **Final Verification**: `mvn clean test` (107/107 tests passing, 0 failures).

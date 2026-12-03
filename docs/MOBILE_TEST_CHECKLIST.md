@@ -44,3 +44,20 @@ Manual QA checklist for verifying watch-time tracking, resume playback, and play
 - [ ] Tap an episode from the syllabus list: confirm it opens the episode view cleanly without bouncing back to the course list.
 - [ ] Play for 30+ seconds with screen on, rotate, pause, and refresh: confirm watch time persists and resumes from the last position.
 - [ ] Confirm no JS syntax errors in remote DevTools console (`chrome://inspect`).
+
+## 7. Student Journey, Badges, Notes, PWA & Motion (`360px–430px`)
+Test at `360px` (Samsung Galaxy S), `375px` (iPhone SE/mini), `390px` (iPhone 14/15), and `430px` (iPhone Pro Max):
+- [ ] **0px horizontal overflow / 0px overlap** on Catalog ("My Journey"), Course Syllabus, Episode Player, Quiz, and Admin Console.
+- [ ] **My Journey**: Tap **Resume Episode** on the Continue card — confirm video opens and resumes near the saved position.
+- [ ] **Streak & Weekly Goal**: Change the weekly goal dropdown (`1–10 eps/week`), reload, and confirm it persists.
+- [ ] **Badges & Favorites**: Switch between `Timeline`, `Badges`, and `Favorites` sub-tabs — confirm earned badges highlight cleanly and Favorites open the episode.
+- [ ] **Private Notes & Post-Pass Recap**: Save a private note on an episode, reload, confirm it persists; after passing, confirm **What You Learned** recap appears with clickable timestamp jumps.
+- [ ] **Friendly Fail Timestamps**: On a failed quiz attempt, confirm cooldown timer + encouragement + clickable re-watch timestamps appear and **never** reveal any answer.
+- [ ] **PWA Install & Offline**:
+  - Android / Samsung Internet: confirm "Add to Home Screen" banner appears and can be dismissed.
+  - iPhone Safari: confirm Share → "Add to Home Screen" instructions appear cleanly.
+  - Enable Airplane Mode and reload: confirm `offline.html` appears cleanly with a working **Try Again** button (and API responses are never cached).
+- [ ] **Accessibility & Reduced Motion**:
+  - Confirm all interactive buttons/toggles meet `>= 44px` tap height on phones and have clear `:focus-visible` outlines.
+  - Enable **Reduce Motion** in OS settings: confirm View Transitions, count-ups, and pass celebration particles are disabled immediately.
+- [ ] **Admin Console on Phone**: Open Home, Students (Student 360 + course-grouped Episode Overrides), Quiz Bank (Next-5 Queue + Review Inbox), and Health / Settings (Runtime Toggles) on `360px–430px` — confirm clean stacking and no clipped buttons.
