@@ -26,6 +26,16 @@ public class StudentClientErrorController {
     private static final int MAX_BROWSER_LEN = 160;
 
     private final Map<String, Deque<Instant>> rateBuckets = new ConcurrentHashMap<>();
+    private final com.arabicquest.service.DiagnosticsTrackerService diagnosticsTracker;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StudentClientErrorController(com.arabicquest.service.DiagnosticsTrackerService diagnosticsTracker) {
+        this.diagnosticsTracker = diagnosticsTracker;
+    }
+
+    public StudentClientErrorController() {
+        this(null);
+    }
 
     public record ClientErrorRequest(String message, String browser) {}
 
@@ -45,6 +55,9 @@ public class StudentClientErrorController {
         }
         // Log only message and browser (never personal data, usernames, or cookies)
         log.warn("CLIENT_ERROR [browser={}] {}", browser.isEmpty() ? "unknown" : browser, message);
+        if (diagnosticsTracker != null) {
+            diagnosticsTracker.recordClientError(browser, message);
+        }
         return ResponseEntity.ok(Map.of("logged", true));
     }
 

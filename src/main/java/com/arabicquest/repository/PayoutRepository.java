@@ -17,6 +17,9 @@ public interface PayoutRepository extends JpaRepository<Payout, Long> {
     @Query("SELECT p FROM Payout p JOIN FETCH p.student ORDER BY p.createdAt DESC, p.id DESC")
     List<Payout> findAllWithStudentOrderByCreatedAtDesc();
 
+    @Query("SELECT p FROM Payout p JOIN FETCH p.student ORDER BY p.createdAt DESC, p.id DESC")
+    List<Payout> findAllWithStudentOrderByCreatedAtDesc(org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT p FROM Payout p JOIN FETCH p.student WHERE p.student.id = :studentId ORDER BY p.createdAt DESC, p.id DESC")
     List<Payout> findByStudentIdOrderByCreatedAtDesc(@Param("studentId") Long studentId);
 

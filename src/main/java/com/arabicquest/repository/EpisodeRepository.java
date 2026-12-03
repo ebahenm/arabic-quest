@@ -62,4 +62,12 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     @Modifying
     @Query("UPDATE Episode e SET e.sortOrder = e.episodeNumber WHERE e.sortOrder IS NULL")
     int backfillNullSortOrder();
+
+    @Query(value = "SELECT vocabulary_json FROM episodes WHERE id = :id", nativeQuery = true)
+    String findVocabularyJsonById(@Param("id") Long id);
+
+    @org.springframework.transaction.annotation.Transactional
+    @Modifying
+    @Query(value = "UPDATE episodes SET vocabulary_json = :json WHERE id = :id", nativeQuery = true)
+    int updateVocabularyJsonById(@Param("id") Long id, @Param("json") String json);
 }

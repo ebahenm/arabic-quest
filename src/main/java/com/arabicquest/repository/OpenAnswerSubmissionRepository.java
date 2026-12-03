@@ -37,6 +37,14 @@ public interface OpenAnswerSubmissionRepository extends JpaRepository<OpenAnswer
            "JOIN FETCH oas.episode e " +
            "JOIN FETCH e.playlist " +
            "JOIN FETCH oas.openQuestion " +
+           "ORDER BY oas.submittedAt DESC")
+    List<OpenAnswerSubmission> findAllWithDetailsOrderBySubmittedAtDesc(org.springframework.data.domain.Pageable pageable);
+
+    @Query("SELECT oas FROM OpenAnswerSubmission oas " +
+           "JOIN FETCH oas.student " +
+           "JOIN FETCH oas.episode e " +
+           "JOIN FETCH e.playlist " +
+           "JOIN FETCH oas.openQuestion " +
            "WHERE oas.status = :status " +
            "ORDER BY oas.submittedAt ASC")
     List<OpenAnswerSubmission> findByStatusWithDetailsOrderBySubmittedAtAsc(@Param("status") OpenAnswerStatus status);
@@ -55,9 +63,27 @@ public interface OpenAnswerSubmissionRepository extends JpaRepository<OpenAnswer
            "JOIN FETCH oas.episode e " +
            "JOIN FETCH e.playlist " +
            "JOIN FETCH oas.openQuestion " +
+           "WHERE (oas.readByAdmin IS NULL OR oas.readByAdmin = false) " +
+           "ORDER BY oas.submittedAt ASC")
+    List<OpenAnswerSubmission> findUnreadWithDetailsOrderBySubmittedAtAsc(org.springframework.data.domain.Pageable pageable);
+
+    @Query("SELECT oas FROM OpenAnswerSubmission oas " +
+           "JOIN FETCH oas.student " +
+           "JOIN FETCH oas.episode e " +
+           "JOIN FETCH e.playlist " +
+           "JOIN FETCH oas.openQuestion " +
            "WHERE oas.readByAdmin = true " +
            "ORDER BY oas.submittedAt DESC")
     List<OpenAnswerSubmission> findReadWithDetailsOrderBySubmittedAtDesc();
+
+    @Query("SELECT oas FROM OpenAnswerSubmission oas " +
+           "JOIN FETCH oas.student " +
+           "JOIN FETCH oas.episode e " +
+           "JOIN FETCH e.playlist " +
+           "JOIN FETCH oas.openQuestion " +
+           "WHERE oas.readByAdmin = true " +
+           "ORDER BY oas.submittedAt DESC")
+    List<OpenAnswerSubmission> findReadWithDetailsOrderBySubmittedAtDesc(org.springframework.data.domain.Pageable pageable);
 
     @Query("SELECT COUNT(oas) FROM OpenAnswerSubmission oas WHERE oas.readByAdmin IS NULL OR oas.readByAdmin = false")
     long countUnread();

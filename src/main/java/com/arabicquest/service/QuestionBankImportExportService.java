@@ -73,10 +73,11 @@ public class QuestionBankImportExportService {
                 epDto.setDurationSeconds(episode.getDurationSeconds());
                 epDto.setArchived(episode.isArchived());
 
-                if (episode.getVocabularyJson() != null && !episode.getVocabularyJson().isBlank()) {
+                String vocabJson = episodeRepository.findVocabularyJsonById(episode.getId());
+                if (vocabJson != null && !vocabJson.isBlank()) {
                     try {
                         List<Map<String, String>> vocab = objectMapper.readValue(
-                                episode.getVocabularyJson(), new TypeReference<List<Map<String, String>>>() {});
+                                vocabJson, new TypeReference<List<Map<String, String>>>() {});
                         epDto.setVocabulary(vocab);
                     } catch (Exception ignored) {
                     }
@@ -207,13 +208,14 @@ public class QuestionBankImportExportService {
                 if (epDto.getArchived() != null) {
                     episode.setArchived(epDto.getArchived());
                 }
+                episode = episodeRepository.save(episode);
                 if (epDto.getVocabulary() != null && !epDto.getVocabulary().isEmpty()) {
                     try {
-                        episode.setVocabularyJson(objectMapper.writeValueAsString(epDto.getVocabulary()));
+                        episodeRepository.updateVocabularyJsonById(
+                                episode.getId(), objectMapper.writeValueAsString(epDto.getVocabulary()));
                     } catch (Exception ignored) {
                     }
                 }
-                episode = episodeRepository.save(episode);
                 episodesImported++;
 
                 if (epDto.getQuestions() != null && !epDto.getQuestions().isEmpty()) {

@@ -312,13 +312,20 @@ public class OpenAnswerReviewService {
 
     @Transactional(readOnly = true)
     public List<OpenAnswerAdminViewResponse> listSubmissionsForAdmin(String filter) {
+        return listSubmissionsForAdmin(filter, 0, 200);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OpenAnswerAdminViewResponse> listSubmissionsForAdmin(String filter, int page, int limit) {
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                Math.max(0, page), Math.max(1, Math.min(500, limit)));
         List<OpenAnswerSubmission> list;
         if ("UNREAD".equalsIgnoreCase(filter)) {
-            list = openAnswerSubmissionRepository.findUnreadWithDetailsOrderBySubmittedAtAsc();
+            list = openAnswerSubmissionRepository.findUnreadWithDetailsOrderBySubmittedAtAsc(pageable);
         } else if ("READ".equalsIgnoreCase(filter)) {
-            list = openAnswerSubmissionRepository.findReadWithDetailsOrderBySubmittedAtDesc();
+            list = openAnswerSubmissionRepository.findReadWithDetailsOrderBySubmittedAtDesc(pageable);
         } else {
-            list = openAnswerSubmissionRepository.findAllWithDetailsOrderBySubmittedAtDesc();
+            list = openAnswerSubmissionRepository.findAllWithDetailsOrderBySubmittedAtDesc(pageable);
         }
         return list.stream().map(OpenAnswerAdminViewResponse::from).toList();
     }

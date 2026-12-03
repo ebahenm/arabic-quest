@@ -1,4 +1,4 @@
-// Configures stateless JWT cookie security, CORS, headers, and Admin HQ path permissions.
+// Configures stateless JWT cookie security, CORS, CSP/HSTS/Referrer/nosniff headers, DB maintenance shield, rate limits, and Admin HQ permissions.
 package com.arabicquest.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -18,6 +19,8 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -32,7 +35,22 @@ import java.util.Map;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    public static final String CSP_DIRECTIVES =
+            "default-src 'self'; " +
+            "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com https://accounts.google.com https://cdn.jsdelivr.net; " +
+            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com; " +
+            "style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com; " +
+            "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com; " +
+            "font-src 'self' data: https://fonts.gstatic.com; " +
+            "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com; " +
+            "worker-src 'self'; " +
+            "frame-ancestors 'self'; " +
+            "base-uri 'self'; " +
+            "form-action 'self'";
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final DatabaseMaintenanceFilter databaseMaintenanceFilter;
+    private final SensitiveEndpointRateLimitFilter rateLimitFilter;
     private final Environment environment;
     private final String adminSecretPath;
     private final String allowedOriginsProp;
@@ -40,10 +58,14 @@ public class SecurityConfig {
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
+            DatabaseMaintenanceFilter databaseMaintenanceFilter,
+            SensitiveEndpointRateLimitFilter rateLimitFilter,
             Environment environment,
             @Value("${ADMIN_SECRET_PATH}") String adminSecretPath,
             @Value("${ALLOWED_ORIGINS:https://turathtona.site,https://www.turathtona.site}") String allowedOriginsProp) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.databaseMaintenanceFilter = databaseMaintenanceFilter;
+        this.rateLimitFilter = rateLimitFilter;
         this.environment = environment;
         this.adminSecretPath = cleanSlug(adminSecretPath);
         this.allowedOriginsProp = allowedOriginsProp;
@@ -84,12 +106,16 @@ public class SecurityConfig {
     @Bean
     public AuthenticationEntryPoint customAuthenticationEntryPoint() {
         return (request, response, authException) -> {
+            String corr = GlobalExceptionHandler.newCorrelationId();
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setHeader("X-Correlation-Id", corr);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
             objectMapper.writeValue(response.getWriter(), Map.of(
                     "error", "Unauthorized",
-                    "message", "Authentication required"
+                    "message", "Authentication required",
+                    "correlationId", corr,
+                    "status", 401
             ));
         };
     }
@@ -97,12 +123,16 @@ public class SecurityConfig {
     @Bean
     public AccessDeniedHandler customAccessDeniedHandler() {
         return (request, response, accessDeniedException) -> {
+            String corr = GlobalExceptionHandler.newCorrelationId();
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setHeader("X-Correlation-Id", corr);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
             objectMapper.writeValue(response.getWriter(), Map.of(
                     "error", "Forbidden",
-                    "message", "Insufficient privileges"
+                    "message", "Insufficient privileges",
+                    "correlationId", corr,
+                    "status", 403
             ));
         };
     }
@@ -119,6 +149,13 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(headers -> headers
                 .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
+                .contentTypeOptions(Customizer.withDefaults())
+                .httpStrictTransportSecurity(hsts -> hsts
+                    .includeSubDomains(true)
+                    .maxAgeInSeconds(31536000)
+                    .requestMatcher(AnyRequestMatcher.INSTANCE))
+                .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                .contentSecurityPolicy(csp -> csp.policyDirectives(CSP_DIRECTIVES))
             )
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint(customAuthenticationEntryPoint())
@@ -128,6 +165,9 @@ public class SecurityConfig {
                 auth.requestMatchers(
                     "/",
                     "/index.html",
+                    "/maintenance.html",
+                    "/maintenance-check.js",
+                    "/sw.js",
                     "/login",
                     "/login/",
                     "/login.html",
@@ -148,6 +188,7 @@ public class SecurityConfig {
                     "/watch-tracker.js",
                     "/watch-resilience.js",
                     "/post-quiz-sync.js",
+                    "/student-push.js",
                     "/admin-mobile.css",
                     "/favicon.ico",
                     "/favicon-16x16.png",
@@ -186,7 +227,9 @@ public class SecurityConfig {
                     .requestMatchers("/api/auth/me", "/api/auth/change-password", "/api/auth/update-credentials").authenticated()
                     .anyRequest().authenticated();
             })
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(databaseMaintenanceFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(jwtAuthenticationFilter, DatabaseMaintenanceFilter.class)
+            .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

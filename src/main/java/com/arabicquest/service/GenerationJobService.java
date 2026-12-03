@@ -73,23 +73,27 @@ public class GenerationJobService {
     public void setAutoQuizGenerationEnabled(boolean enabled) { this.autoQuizGenerationEnabled = enabled; }
     public boolean isAutoQuizGenerationEnabled() { return autoQuizGenerationEnabled; }
 
-    @EventListener(ApplicationReadyEvent.class)
     public int recoverStaleRunningJobs() {
-        Integer count = requiresNewTx.execute(st -> {
-            List<GenerationJob> stale = jobRepository.findByStatusIn(List.of("RUNNING"));
-            LocalDateTime now = LocalDateTime.now();
-            for (GenerationJob job : stale) {
-                job.setStatus("FAILED");
-                job.setStage("FAILED");
-                job.setSanitizedError("Server restarted while generation job was running. Click Retry to run again.");
-                job.setCompletedAt(now);
-                job.setUpdatedAt(now);
-                jobRepository.save(job);
-            }
-            if (!stale.isEmpty()) log.warn("Marked {} stale RUNNING generation job(s) as FAILED on startup.", stale.size());
-            return stale.size();
-        });
-        return count != null ? count : 0;
+        try {
+            Integer count = requiresNewTx.execute(st -> {
+                List<GenerationJob> stale = jobRepository.findByStatusIn(List.of("RUNNING"));
+                LocalDateTime now = LocalDateTime.now();
+                for (GenerationJob job : stale) {
+                    job.setStatus("FAILED");
+                    job.setStage("FAILED");
+                    job.setSanitizedError("Server restarted while generation job was running. Click Retry to run again.");
+                    job.setCompletedAt(now);
+                    job.setUpdatedAt(now);
+                    jobRepository.save(job);
+                }
+                if (!stale.isEmpty()) log.warn("Marked {} stale RUNNING generation job(s) as FAILED on startup.", stale.size());
+                return stale.size();
+            });
+            return count != null ? count : 0;
+        } catch (Exception ex) {
+            log.warn("Skipped stale job recovery until database is reachable: {}", ex.getClass().getSimpleName());
+            return 0;
+        }
     }
 
     public int expireStaleActiveJobs() {

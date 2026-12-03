@@ -20,24 +20,25 @@ public final class PipelineModelFallbackHelper {
         if (!(ex instanceof Exception) || ex instanceof AiUsageGuard.AiCostCapExceededException) {
             return false;
         }
-        if (ex instanceof TooManyRequestsException) {
+        if (ex instanceof TooManyRequestsException
+                || ex instanceof org.springframework.web.client.RestClientException) {
             return true;
         }
         if (ex instanceof AiProviderClientException apce) {
             int code = apce.getStatusCode();
-            if (code == 400 || code == 402 || code == 403 || code == 429 || code >= 500) {
+            if (code >= 400) {
                 return true;
             }
         }
         String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase(Locale.ROOT) : "";
-        return msg.contains("http 400") || msg.contains("http 402") || msg.contains("http 403")
-                || msg.contains("http 429") || msg.contains("http 5")
-                || msg.contains("400") || msg.contains("402") || msg.contains("403")
+        return msg.contains("http 4") || msg.contains("http 5")
+                || msg.contains("400") || msg.contains("401") || msg.contains("402") || msg.contains("403") || msg.contains("404")
                 || msg.contains("429") || msg.contains("500") || msg.contains("502")
                 || msg.contains("503") || msg.contains("504") || msg.contains("529")
                 || msg.contains("credit") || msg.contains("balance") || msg.contains("billing")
                 || msg.contains("quota") || msg.contains("turned off") || msg.contains("rate limit")
-                || msg.contains("overloaded") || msg.contains("timeout");
+                || msg.contains("overloaded") || msg.contains("timeout") || msg.contains("unavailable")
+                || msg.contains("unauthorized") || msg.contains("connection");
     }
 
     public static ClaudeMessageResponse callModelDetailed(

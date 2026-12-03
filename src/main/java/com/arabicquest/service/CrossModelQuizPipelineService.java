@@ -168,10 +168,11 @@ public class CrossModelQuizPipelineService {
         }
 
         EpisodeBlindTestOutcome outcome = blindTestService.applySurvivalAndFallback(allTestedMcqs, TARGET_EPISODE_MCQ_COUNT);
-        boolean needsReview = outcome.needsReview() || anySoftFlagged;
         String effectiveSource = autoTriggered ? "AUTO" : (sourceTag != null ? sourceTag : "MANUAL");
         String effectiveWriter = PipelineModelRouter.resolveEffectiveModel(plan.writerProvider(), claudeClient, geminiTextClient, deepSeekClient, geminiUnavailable, claudeUnavailable, deepSeekUnavailable);
         String effectiveVerifier = PipelineModelRouter.resolveEffectiveModel(plan.verifierProvider(), claudeClient, geminiTextClient, deepSeekClient, geminiUnavailable, claudeUnavailable, deepSeekUnavailable);
+        boolean singleModelFallback = effectiveWriter != null && effectiveWriter.equalsIgnoreCase(effectiveVerifier);
+        boolean needsReview = outcome.needsReview() || anySoftFlagged || singleModelFallback;
 
         PersistOutcome persisted = persistenceHelper.persistResultsTransactionally(
                 episodeId, autoTriggered, needsReview, outcome.selectedQuestions(),
@@ -266,6 +267,11 @@ public class CrossModelQuizPipelineService {
             List<CandidateMcq> keptMcqs = new ArrayList<>();
             if (mArr.isArray()) { for (JsonNode n : mArr) { int idx = n.asInt(-1); if (idx >= 0 && idx < mcqs.size()) keptMcqs.add(mcqs.get(idx)); } }
             else keptMcqs.addAll(mcqs);
+            if (keptMcqs.isEmpty() && !mcqs.isEmpty()) {
+                log.warn("Pass 2 returned 0 verified MCQs; preserving {} Pass 1 candidates as unverified DRAFT.", mcqs.size());
+                opens.forEach(o -> verifiedOpensOut.add(new PersistableOpen(o, false)));
+                return new Pass2Outcome(mcqs, false);
+            }
             if (oArr.isArray()) { for (JsonNode n : oArr) { int idx = n.asInt(-1); if (idx >= 0 && idx < opens.size()) verifiedOpensOut.add(new PersistableOpen(opens.get(idx), true)); } }
             else opens.forEach(o -> verifiedOpensOut.add(new PersistableOpen(o, false)));
             return new Pass2Outcome(keptMcqs, mArr.isArray());

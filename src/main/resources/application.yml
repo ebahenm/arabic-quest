@@ -1,12 +1,20 @@
+# Application configuration for dev (H2) and prod (resilient Neon PostgreSQL) profiles.
 server:
   port: ${PORT:8080}
   forward-headers-strategy: native
+  error:
+    include-stacktrace: never
+    include-exception: false
+    include-message: never
+    whitelabel:
+      enabled: false
   tomcat:
     threads:
       max: 25
       min-spare: 3
 
 app:
+  version: 2.4.0
   brand:
     name: Turathtona
   watch:
@@ -19,6 +27,9 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      show-details: never
   health:
     db:
       enabled: false
@@ -30,6 +41,12 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   jpa:
     open-in-view: false
+    properties:
+      hibernate:
+        session:
+          events:
+            log:
+              LOG_QUERIES_SLOWER_THAN_MS: ${SLOW_QUERY_THRESHOLD_MS:250}
 
 ---
 # Local Development Profile (H2 In-Memory - runs out of the box)
@@ -42,11 +59,14 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password: 
+    hikari:
+      initialization-fail-timeout: -1
   h2:
     console:
       enabled: true
       path: /h2-console
   jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: update
     show-sql: false
@@ -55,7 +75,7 @@ spring:
         format_sql: true
 
 ---
-# Production Profile (PostgreSQL on Neon / Render — validated strictly at startup)
+# Production Profile (PostgreSQL on Neon / Render — boots cleanly even if DB is unreachable)
 spring:
   config:
     activate:
@@ -69,6 +89,11 @@ spring:
     console:
       enabled: false
   jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: false
+    properties:
+      hibernate:
+        boot:
+          allow_jdbc_metadata_access: false

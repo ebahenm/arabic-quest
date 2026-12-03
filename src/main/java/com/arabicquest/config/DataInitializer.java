@@ -39,43 +39,26 @@ public class DataInitializer {
             com.arabicquest.service.OpenAnswerReviewService openAnswerReviewService,
             PasswordEncoder passwordEncoder,
             PlatformTransactionManager transactionManager,
+            StartupBackgroundBootstrapService bootstrapService,
             @Value("${ADMIN_USERNAME:admin}") String adminUsername,
             @Value("${ADMIN_PASSWORD:}") String adminPassword,
             @Value("${FORCE_ADMIN_ENV_SYNC:false}") boolean forceAdminEnvSync) {
-        return args -> {
+        Runnable seedRunnable = () -> {
             TransactionTemplate tx = new TransactionTemplate(transactionManager);
-            int maxAttempts = 3;
-            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-                try {
-                    tx.executeWithoutResult(status -> {
-                        syncAdminAccount(userRepository, passwordEncoder, adminUsername, adminPassword, forceAdminEnvSync);
-                        backfillExistingDatabaseCourses(playlistRepository);
-                        backfillExistingDatabaseQuestions(questionRepository);
-                        userRepository.backfillNullEnabledToTrue();
-                        episodeRepository.backfillNullEnabledToTrue();
-                        episodeRepository.backfillNullSortOrder();
-                        payoutRepository.backfillNullVoidedToFalse();
-                        openAnswerReviewService.convertExistingPendingSubmissionsOnStartup();
-                        String cleanAdmin = (adminUsername == null || adminUsername.isBlank()) ? "admin" : adminUsername.trim();
-                        // Legacy reconciliation removed from startup hook so advance payments never auto-add earnings.
-                    });
-                    return;
-                } catch (Exception ex) {
-                    if (attempt < maxAttempts) {
-                        log.warn("DataInitializer attempt {}/{} encountered transient error ({}); retrying in 3s...",
-                                attempt, maxAttempts, ex.getClass().getSimpleName());
-                        try {
-                            Thread.sleep(3000L);
-                        } catch (InterruptedException ie) {
-                            Thread.currentThread().interrupt();
-                            return;
-                        }
-                    } else {
-                        log.error("DataInitializer failed after {} attempts; continuing server startup without aborting container.",
-                                maxAttempts);
-                    }
-                }
-            }
+            tx.executeWithoutResult(status -> {
+                syncAdminAccount(userRepository, passwordEncoder, adminUsername, adminPassword, forceAdminEnvSync);
+                backfillExistingDatabaseCourses(playlistRepository);
+                backfillExistingDatabaseQuestions(questionRepository);
+                userRepository.backfillNullEnabledToTrue();
+                episodeRepository.backfillNullEnabledToTrue();
+                episodeRepository.backfillNullSortOrder();
+                payoutRepository.backfillNullVoidedToFalse();
+                openAnswerReviewService.convertExistingPendingSubmissionsOnStartup();
+            });
+        };
+        bootstrapService.registerSeedTask(seedRunnable);
+        return args -> {
+            // Executed immediately when DB is reachable or retried in the background by StartupBackgroundBootstrapService.
         };
     }
 
