@@ -355,6 +355,7 @@ public class QuizService {
         }
 
         int correctCount = 0;
+        Set<Integer> missedTimestamps = new LinkedHashSet<>();
         for (Long qId : sessionQuestionIds) {
             Question question = questionById.get(qId);
             if (question == null) {
@@ -370,6 +371,8 @@ public class QuizService {
                     .orElseThrow(() -> new InvalidQuizSessionException("Selected option does not belong to the session question."));
             if (Boolean.TRUE.equals(chosenOption.getIsCorrect())) {
                 correctCount++;
+            } else if (question.getEvidenceTimestamp() != null && question.getEvidenceTimestamp() >= 0 && missedTimestamps.size() < 3) {
+                missedTimestamps.add(question.getEvidenceTimestamp());
             }
         }
 
@@ -437,7 +440,7 @@ public class QuizService {
                     "Score: %d/%d (%.0f%%). Pass mark is 100%% (10/10). Review the episode and retry with a fresh set of questions after cooldown.",
                     correctCount, SESSION_QUESTION_COUNT, scorePercentage
             );
-            return new QuizResultResponse(
+            QuizResultResponse failResp = new QuizResultResponse(
                     scorePercentage,
                     correctCount,
                     SESSION_QUESTION_COUNT,
@@ -448,6 +451,15 @@ public class QuizService {
                     msg,
                     null
             );
+            if (!missedTimestamps.isEmpty()) {
+                List<Map<String, Object>> reviewLinks = missedTimestamps.stream()
+                        .map(sec -> Map.<String, Object>of(
+                                "seconds", sec,
+                                "formatted", String.format("%d:%02d", sec / 60, sec % 60)))
+                        .toList();
+                failResp.setReviewTimestamps(reviewLinks);
+            }
+            return failResp;
         }
     }
 }

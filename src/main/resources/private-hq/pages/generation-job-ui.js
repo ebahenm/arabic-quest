@@ -66,11 +66,15 @@
     }
 
     function formatStageLabel(rawStage) {
-        const s = rawStage || 'QUEUED';
-        return s.replace('PASS_1_WRITER', 'PASS_1_WRITER (Writer)')
-                .replace('PASS_2_VERIFIER', 'PASS_2_VERIFIER (Verifier)')
-                .replace('PASS_3_BLIND_TEST', 'PASS_3_BLIND_TEST (Blind Test)')
-                .replace('COMPLETED', 'COMPLETED');
+        const s = String(rawStage || 'QUEUED').toUpperCase();
+        if (s.indexOf('PASS_1') !== -1 || s.indexOf('GENERAT') !== -1) return 'Writing questions...';
+        if (s.indexOf('PASS_2') !== -1 || s.indexOf('VERIF') !== -1) return 'Verifying...';
+        if (s.indexOf('PASS_3') !== -1 || s.indexOf('BLIND') !== -1) return 'Final quality check...';
+        if (s.indexOf('TRANSCRIPT') !== -1 || s.indexOf('FETCH') !== -1) return 'Reading transcript...';
+        if (s.indexOf('SAV') !== -1) return 'Saving quiz...';
+        if (s.indexOf('COMPLET') !== -1 || s === 'DONE') return 'Ready';
+        if (s === 'QUEUED') return 'Waiting in queue...';
+        return 'Working...';
     }
 
     function computeElapsedSeconds(job) {
@@ -102,16 +106,22 @@
             activeJobStartMs = null;
         }
 
+        const plainStage = formatStageLabel(job.stage);
         if (resTitle) {
             resTitle.textContent = job.status === 'DONE'
-                ? '✅ Quiz Generation Completed (Saved as Drafts)'
-                : (job.status === 'FAILED' ? '❌ Generation Job Stopped / Failed' : '⏳ Generating Quiz (3-Pass Pipeline)...');
+                ? '✅ Quiz Ready (Saved as Drafts)'
+                : (job.status === 'FAILED' ? '❌ Generation Stopped / Failed' : '⏳ ' + pct + '% • ' + plainStage);
+        }
+
+        const genBtn = document.getElementById('btn-ai-generate') || document.getElementById('btn-generate-quiz');
+        if (genBtn && isRunning) {
+            genBtn.textContent = pct + '% • ' + plainStage;
         }
 
         const summaryLine = document.createElement('div');
         summaryLine.style.fontWeight = '700';
         summaryLine.textContent = (isStarting ? 'Starting job...' : ('Job #' + job.jobId)) +
-            ' • ' + (job.stage || job.status || 'QUEUED') + ' • Progress: ' + pct + '% • Saved MCQs: ' + (job.savedCount || 0);
+            ' • ' + pct + '% • ' + plainStage + ' • Saved: ' + (job.savedCount || 0);
         resContent.appendChild(summaryLine);
 
         const barTrack = document.createElement('div');

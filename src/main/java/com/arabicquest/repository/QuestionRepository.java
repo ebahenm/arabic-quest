@@ -25,6 +25,15 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     long countByQuizEpisodeIdAndActiveTrue(Long episodeId);
 
+    long countByStatus(QuestionStatus status);
+
+    List<Question> findByQuizEpisodeIdAndStatusAndActiveTrue(Long episodeId, QuestionStatus status);
+
+    @Query("SELECT q FROM Question q JOIN FETCH q.quiz qz JOIN FETCH qz.episode e JOIN FETCH e.playlist " +
+           "WHERE q.status = :status ORDER BY q.id ASC")
+    List<Question> findByStatusWithEpisode(@Param("status") QuestionStatus status,
+                                           org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT q.quiz.episode.id, COUNT(q) FROM Question q WHERE q.status = :status AND q.active = true GROUP BY q.quiz.episode.id")
     List<Object[]> countActiveByStatusGroupedByEpisode(@Param("status") QuestionStatus status);
 

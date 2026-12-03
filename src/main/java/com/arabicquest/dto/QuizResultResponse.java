@@ -13,6 +13,7 @@ public class QuizResultResponse {
     private Long retryCooldownSeconds;
     private String message;
     private OpenQuestionStudentResponse openQuestion;
+    private java.util.List<java.util.Map<String, Object>> reviewTimestamps;
 
     public QuizResultResponse() {
     }
@@ -108,5 +109,13 @@ public class QuizResultResponse {
 
     public void setOpenQuestion(OpenQuestionStudentResponse openQuestion) {
         this.openQuestion = openQuestion;
+    }
+
+    public java.util.List<java.util.Map<String, Object>> getReviewTimestamps() {
+        return reviewTimestamps;
+    }
+
+    public void setReviewTimestamps(java.util.List<java.util.Map<String, Object>> reviewTimestamps) {
+        this.reviewTimestamps = reviewTimestamps;
     }
 }

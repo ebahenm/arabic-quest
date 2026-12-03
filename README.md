@@ -165,3 +165,12 @@ mvn spring-boot:run
 - **Engineering Rules (`RULES.md` & `.agents/rules/turathtona.md` / `AGENTS.md`)**: Strict separation between frontend `pages/`, `components/`, and `data/` modules; backend `controller/`, `service/`, `repository/`, `model/`, and `config/`; files kept focused and under 300 lines; no `innerHTML`; server-side authority for rewards/balances/grading/watch time; unique `(HTTP method, path)` mappings.
 - **CI (`.github/workflows/ci.yml`)**: Runs `mvn clean test` on Java 21 Temurin for every push and pull request (`ContextAndRouteMappingTest` verifies Spring startup and unique endpoint mappings alongside all phase integration tests).
 - **Render Docker Deployment (`Dockerfile`)**: Multi-stage Maven + Eclipse Temurin 21 JRE image (`appuser` UID 10001 with `/bin/bash` shell and container-aware JVM memory flags).
+
+---
+
+## Admin Console UX, Student Journey, PWA & Operations
+
+- **Admin Console UX**: Includes a **Home ("Needs Attention")** dashboard, global student/episode search (`/`), keyboard shortcuts (`?`), **Student 360** with private admin-only notes, course-grouped **Episode Access Overrides**, a **Next-5 Quiz Queue & Board**, unified **Review Inbox** ("Approve all safe items"), and DB-stored **Runtime Controls** (pause/resume auto-generation and student reminders without redeploying).
+- **Student Journey & PWA**: Students get a **My Journey** hub ("Continue Episode N", per-course SVG progress rings, streak counter, weekly goal, cosmetic badges, Favorites), post-pass **"What you learned"** recaps (zero AI calls), private per-episode **Notes**, friendly fail re-watch timestamps, and an installable PWA (`sw.js` static shell only + `offline.html`).
+- **Motion & Accessibility**: Lightweight `motion.css` / `motion.js` (<5 KB, `transform`/`opacity` only, `prefers-reduced-motion`, `:focus-visible`, 44px mobile tap targets).
+- **Operations & Recovery**: See [docs/RUNBOOK.md](docs/RUNBOOK.md) for site-down recovery, Render logs, Neon quota checks, redeploy, and backup restore, and [CHANGELOG.md](CHANGELOG.md) for release history.

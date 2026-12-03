@@ -45,6 +45,14 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, Lo
 
     List<GenerationJob> findByEpisodeIdOrderByCreatedAtDesc(Long episodeId);
 
+    long countByStatusAndStageNotAndCompletedAtAfter(String status, String stage, LocalDateTime since);
+
+    @Query("SELECT j.id AS id, j.episode.id AS episodeId, j.episode.title AS episodeTitle, " +
+           "j.episode.episodeNumber AS episodeNumber, j.status AS status, j.stage AS stage, " +
+           "j.progress AS progress, j.sanitizedError AS sanitizedError, j.createdAt AS createdAt " +
+           "FROM GenerationJob j ORDER BY j.createdAt DESC, j.id DESC")
+    List<GenerationJobBoardRow> findRecentBoard(org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT COUNT(j) FROM GenerationJob j WHERE j.episode.id = :episodeId AND j.autoTriggered = true AND j.createdAt >= :since")
     long countAutoAttemptsSince(@Param("episodeId") Long episodeId, @Param("since") LocalDateTime since);
 }
