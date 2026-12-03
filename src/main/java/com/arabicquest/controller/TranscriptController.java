@@ -210,11 +210,23 @@ public class TranscriptController {
 
     private MatchResult matchEpisode(String safeLabel, List<Episode> candidates, Long explicitEpisodeId) {
         String baseName = safeLabel.replaceFirst("(?i)\\.(srt|vtt)$", "");
-        List<Episode> videoMatches = candidates.stream()
+        String strippedLang = baseName.replaceFirst("(?i)\\.[a-z]{2,3}(-[a-z]{2,4})?$", "");
+        List<Episode> exactVideoMatches = candidates.stream()
+                .filter(ep -> ep.getYoutubeVideoId() != null && ep.getYoutubeVideoId().length() >= 6
+                        && (baseName.equals(ep.getYoutubeVideoId()) || strippedLang.equals(ep.getYoutubeVideoId())))
+                .toList();
+        if (exactVideoMatches.size() == 1) return new MatchResult(exactVideoMatches.getFirst(), "MATCHED", null);
+        List<Episode> videoMatches = !exactVideoMatches.isEmpty() ? exactVideoMatches : candidates.stream()
                 .filter(ep -> ep.getYoutubeVideoId() != null && ep.getYoutubeVideoId().length() >= 6 && baseName.contains(ep.getYoutubeVideoId()))
                 .toList();
         if (videoMatches.size() == 1) return new MatchResult(videoMatches.getFirst(), "MATCHED", null);
-        if (videoMatches.size() > 1) return new MatchResult(null, "AMBIGUOUS", "Multiple episodes match YouTube video ID in filename.");
+        if (videoMatches.size() > 1) {
+            if (explicitEpisodeId != null) {
+                Optional<Episode> exact = videoMatches.stream().filter(e -> Objects.equals(e.getId(), explicitEpisodeId)).findFirst();
+                if (exact.isPresent()) return new MatchResult(exact.get(), "MATCHED", null);
+            }
+            return new MatchResult(null, "AMBIGUOUS", "Multiple episodes match YouTube video ID in filename.");
+        }
 
         Set<Integer> extractedNums = new LinkedHashSet<>();
         Matcher tagged = EPISODE_TAG_PATTERN.matcher(baseName);

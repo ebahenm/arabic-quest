@@ -42,6 +42,9 @@ public class AutoQuizGenerationService {
     @Value("${AUTO_QUIZ_GENERATION_ENABLED:${app.quiz.auto-generate-enabled:true}}")
     private boolean autoGenerateEnabled = true;
 
+    @Autowired(required = false)
+    private RuntimeSettingsService runtimeSettingsService;
+
     @Autowired
     public AutoQuizGenerationService(
             QuestionRepository questionRepository,
@@ -73,7 +76,7 @@ public class AutoQuizGenerationService {
     }
 
     public boolean isAutoGenerateEnabled() {
-        return autoGenerateEnabled;
+        return autoGenerateEnabled && (runtimeSettingsService == null || runtimeSettingsService.isAutoGenerationEnabled());
     }
 
     public boolean isEpisodeInProgress(Long episodeId) {
@@ -108,7 +111,7 @@ public class AutoQuizGenerationService {
     }
 
     public boolean triggerNextEpisodeLookahead(Long episodeId) {
-        if (!autoGenerateEnabled || episodeId == null || episodeRepository == null) {
+        if (!isAutoGenerateEnabled() || episodeId == null || episodeRepository == null) {
             return false;
         }
         Episode current = episodeRepository.findByIdWithPlaylist(episodeId).orElse(null);
@@ -155,7 +158,7 @@ public class AutoQuizGenerationService {
     private boolean canAttemptAutoGeneration(Long episodeId) {
         boolean anyAiConfigured = (aiQuizService != null && aiQuizService.isAiConfigured())
                 || (claudeClient != null && claudeClient.isConfigured());
-        if (!autoGenerateEnabled || episodeId == null || !anyAiConfigured) {
+        if (!isAutoGenerateEnabled() || episodeId == null || !anyAiConfigured) {
             return false;
         }
         if (generationJobRepository != null) {

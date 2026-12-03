@@ -16,3 +16,14 @@ Branch: `feature/carbon-stability-and-notifications`
 - [x] **Admin Notifications (`IN_APP` + `TELEGRAM`)**: `NotificationEvent`, `AdminNotificationSettings`, `NotificationService`, `TelegramNotificationChannel` (silent skip with warning when `TELEGRAM_BOT_TOKEN` / `TELEGRAM_ADMIN_CHAT_ID` missing; bot token never logged), `AdminNotificationController`, async event hooks (`EPISODE_PASSED` 1/pass, `WRITTEN_ANSWER_SUBMITTED`, `COURSE_COMPLETED`, `STUDENT_INACTIVE`, `GENERATION_JOB_FAILED`, `SYSTEM_HEALTH_ALERT`), header bell (`admin-notification-bell.js`), and Settings/BotFather panel (`admin-notifications-panel.js`).
 - [x] **Student Reminders & Web Push**: Vetted `nl.martijndwars:web-push` + `bcprov-jdk18on` with VAPID (`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`), `static/sw.js`, `static/student-push.js` (explicit user-gesture opt-in, mute switch, iPhone "Add to Home Screen" guide, in-app banner fallback), `StudentPushSubscription` (auto-deletes `404`/`410` endpoints), `StudentReminderSettings`, and `@Scheduled` 5-minute `StudentReminderSchedulerService` (max 1/day when inactive today, quiet hours, timezone/days, 3-day ignore stop, restart-safe `lastReminderAt`, non-sensitive payloads).
 - [x] **Part B Tests**: `Phase17PartBNotificationsAndPushTest` covering event creation, async failure isolation, token redaction, 403 guards, real RFC 8291 VAPID push + 404/410 cleanup, quiet hours, restart idempotency, 3-day ignore cap, and mute.
+
+---
+
+Branch: `feature/neon-ux-transitions-and-qa`
+
+## Part A — Easy-to-Use Admin Console
+- [x] **Home Dashboard & Navigation**: `AdminWorkspaceService`, `AdminWorkspaceController`, `admin-home-dashboard.js` ("Needs attention" 1-click cards), `admin-nav-ux.js` (Home/Students/Courses/Quiz Bank/Payments/Health-Settings navigation, breadcrumbs, global search across students & episodes, `?` keyboard shortcuts modal, Undo toasts & confirm guardrails).
+- [x] **Student 360 & Course-Grouped Overrides**: `StudentAdminNote`, `student-360-and-overrides.js` (earned/paid/owed/prepaid, passed episodes, last activity, timeline, private admin notes, 1-click actions, and course-filtered collapsible Per-Student Episode Access Overrides).
+- [x] **Quiz Workflows, Live `%` & Review Inbox**: `AdminReviewQueueService`, `quiz-queue-and-inbox.js` ("Generate quizzes for the next 5 episodes" queue + status board, plain-language `% • Stage` progress, unified Review Inbox with approve/reject, "Approve all safe items", Undo toast, and `j`/`k` navigation), plus plain-language stage labels in `generation-job-ui.js`.
+- [x] **Runtime Toggles & Transcript Matching**: `RuntimeSetting`, `RuntimeSettingsService`, `runtime-settings-panel.js` (read-only non-secret config + live DB toggles for auto-generation & reminders without redeploy), and exact YouTube video ID prioritization across courses in `TranscriptController.matchEpisode`.
+- [x] **Part A Tests**: `Phase18PartAAdminUxTest` (102/102 tests passing, 0 failures).

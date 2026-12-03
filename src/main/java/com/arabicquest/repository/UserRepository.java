@@ -23,6 +23,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRole(Role role);
     List<User> findAllByOrderByIdAsc();
 
+    @Query("SELECT COUNT(u) FROM User u WHERE u.role = :role AND (u.enabled IS NULL OR u.enabled = true) " +
+           "AND ((u.lastLoginAt IS NOT NULL AND u.lastLoginAt < :cutoff) OR (u.lastLoginAt IS NULL AND u.createdAt < :cutoff))")
+    long countInactiveStudents(@Param("role") Role role, @Param("cutoff") java.time.LocalDateTime cutoff);
+
+    @Query("SELECT u FROM User u WHERE u.role = :role AND (LOWER(u.username) LIKE :q OR LOWER(u.fullName) LIKE :q) ORDER BY u.id ASC")
+    List<User> searchByRole(@Param("role") Role role, @Param("q") String likeQuery,
+                            org.springframework.data.domain.Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.username = :username")
     Optional<User> findByUsernameForUpdate(@Param("username") String username);

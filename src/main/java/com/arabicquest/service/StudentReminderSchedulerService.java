@@ -31,6 +31,9 @@ public class StudentReminderSchedulerService {
     private final NotificationService notificationService;
     private final WebPushDeliveryService webPushDeliveryService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RuntimeSettingsService runtimeSettingsService;
+
     private volatile Clock clock = Clock.systemUTC();
 
     public StudentReminderSchedulerService(
@@ -108,8 +111,9 @@ public class StudentReminderSchedulerService {
                 }
             }
 
-            // 3. Respect admin enabled toggle & student mute switch
-            if (!settings.isEnabled() || settings.isStudentMuted()) {
+            // 3. Respect global runtime toggle, admin enabled toggle & student mute switch
+            if ((runtimeSettingsService != null && !runtimeSettingsService.isRemindersEnabled())
+                    || !settings.isEnabled() || settings.isStudentMuted()) {
                 continue;
             }
 

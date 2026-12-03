@@ -17,6 +17,10 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     Optional<Episode> findByPlaylistIdAndYoutubeVideoId(Long playlistId, String youtubeVideoId);
     long countByPlaylistId(Long playlistId);
 
+    @Query("SELECT e FROM Episode e JOIN FETCH e.playlist WHERE LOWER(e.title) LIKE :q " +
+           "AND (e.archived IS NULL OR e.archived = false) ORDER BY e.playlist.id ASC, e.episodeNumber ASC")
+    List<Episode> searchActiveByTitle(@Param("q") String likeQuery, org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT e FROM Episode e JOIN FETCH e.playlist LEFT JOIN FETCH e.quiz " +
            "WHERE (e.archived IS NULL OR e.archived = false) " +
            "AND (e.enabled IS NULL OR e.enabled = true) " +
