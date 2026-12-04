@@ -29,6 +29,9 @@ public class CourseService {
     private final EpisodeStatusBatchLoader episodeStatusBatchLoader;
     private final YouTubePlaylistService youTubePlaylistService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private QuizRepository quizRepository;
+
     public CourseService(
             PlaylistRepository playlistRepository,
             EpisodeRepository episodeRepository,
@@ -296,7 +299,8 @@ public class CourseService {
             ep.setSortOrder(epNum);
             ep.setEnabled(true);
             ep.setArchived(false);
-            episodeRepository.save(ep);
+            Episode savedEp = episodeRepository.save(ep);
+            ensureQuizInitialized(savedEp);
             epNum++;
         }
         episodeRepository.flush();
@@ -363,7 +367,8 @@ public class CourseService {
                 newEp.setSortOrder(maxSortOrder);
                 newEp.setEnabled(true);
                 newEp.setArchived(false);
-                episodeRepository.save(newEp);
+                Episode savedNew = episodeRepository.save(newEp);
+                ensureQuizInitialized(savedNew);
                 added++;
             }
         }
@@ -639,7 +644,9 @@ public class CourseService {
         long approvedOpen = counts.approvedOpen().getOrDefault(ep.getId(), 0L);
         long draftOpen = counts.draftOpen().getOrDefault(ep.getId(), 0L);
 
-        boolean quizReady = approvedMcq >= QuizService.SESSION_QUESTION_COUNT && approvedOpen >= 1L;
+        CourseCompletionMode cMode = CourseCompletionModeService.resolveMode(ep.getPlaylist());
+        boolean quizReady = (cMode != CourseCompletionMode.QUIZ_AND_REFLECTION)
+                || (approvedMcq >= QuizService.SESSION_QUESTION_COUNT && approvedOpen >= 1L);
         String readinessStatus;
         String readinessLabel;
 
@@ -745,5 +752,14 @@ public class CourseService {
         return (course != null && course.getCompletionBonus() != null)
                 ? course.getCompletionBonus()
                 : BrandConstants.DEFAULT_COMPLETION_BONUS;
+    }
+
+    private void ensureQuizInitialized(Episode ep) {
+        if (quizRepository == null || ep == null || ep.getId() == null) return;
+        if (quizRepository.findByEpisodeId(ep.getId()).isEmpty()) {
+            Quiz q = new Quiz();
+            q.setEpisode(ep);
+            quizRepository.save(q);
+        }
     }
 }

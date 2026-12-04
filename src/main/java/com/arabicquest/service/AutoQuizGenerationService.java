@@ -45,6 +45,9 @@ public class AutoQuizGenerationService {
     @Autowired(required = false)
     private RuntimeSettingsService runtimeSettingsService;
 
+    @Autowired(required = false)
+    private DeepSeekClient deepSeekClient;
+
     @Autowired
     public AutoQuizGenerationService(
             QuestionRepository questionRepository,
@@ -157,7 +160,8 @@ public class AutoQuizGenerationService {
 
     private boolean canAttemptAutoGeneration(Long episodeId) {
         boolean anyAiConfigured = (aiQuizService != null && aiQuizService.isAiConfigured())
-                || (claudeClient != null && claudeClient.isConfigured());
+                || (claudeClient != null && claudeClient.isConfigured())
+                || (deepSeekClient != null && deepSeekClient.isConfigured());
         if (!isAutoGenerateEnabled() || episodeId == null || !anyAiConfigured) {
             return false;
         }

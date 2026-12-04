@@ -44,10 +44,10 @@ public final class PipelineModelRouter {
             writer = CLAUDE;
         } else if (claudeOn) {
             writer = CLAUDE;
-        } else if (geminiOn) {
-            writer = GEMINI;
         } else if (deepSeekOn) {
             writer = DEEPSEEK;
+        } else if (geminiOn) {
+            writer = GEMINI;
         } else {
             writer = GEMINI;
         }

@@ -42,3 +42,14 @@ Branch: `feature/neon-ux-transitions-and-qa`
 - [x] **Docs & Runbook**: Updated `README.md`, created `docs/RUNBOOK.md` (site-down recovery, Render logs, Neon quota check, redeploy, backup export & restore), created `CHANGELOG.md`, and expanded `docs/MOBILE_TEST_CHECKLIST.md` for Samsung Internet & iPhone Safari (`360px–430px`).
 - [x] **Accessibility & QA**: Verified `:focus-visible` states, `44px` mobile tap targets, `overflow-x: clip`, `prefers-reduced-motion`, zero `innerHTML`, and `<300`-line modular files across all new code.
 - [x] **Final Verification**: `mvn clean test` (107/107 tests passing, 0 failures).
+
+---
+
+Branch: `feature/multi-course-modes-and-teen-ux`
+
+## Parts 1–4 — Multi-Course Quiz Fixes, Completion Modes, Playback Position & Teen UX
+- [x] **Part 1 — 2nd Playlist Quizzes & Course-Filtered Quiz Bank**: `PipelineModelRouter` + `GenerationJobService` + `AutoQuizGenerationService` automatically select DeepSeek as default writer when `DEEPSEEK_API_KEY` is configured and `ANTHROPIC_API_KEY` is unset; `CourseService` initializes `Quiz` records cleanly for all imported/resynced playlist episodes; `private-hq/pages/quiz-bank-course-filter.js` isolates Quiz Bank, Episode Search, Transcript Upload, and Next-5 Queue by selected course.
+- [x] **Part 2 — Flexible Course Completion Modes**: Added nullable `playlists.completion_mode` (`QUIZ_AND_REFLECTION`, `REFLECTION_ONLY`, `WATCH_ONLY`), `CourseCompletionModeService`, `CourseCompletionModeController`, `private-hq/pages/course-completion-mode-ui.js`, and `static/student-completion-modes.js` with idempotent reward & course-bonus awarding and zero `"Quiz not ready yet"` messages for non-MCQ courses.
+- [x] **Part 3 — Saved Playback Position Indicator**: `static/student-playback-position.js` displays `"Saved at MM:SS"` / `"Resuming from MM:SS"` below the YouTube player on pause/leave/re-open with automatic seek to `lastPositionSeconds` and a `"Start from 0:00"` reset button while keeping the anti-cheat watch-credit counter hidden.
+- [x] **Part 4 — Mobile Hero Fix & Teen-Friendly Student Polish**: `static/teen-ux.css` & `static/teen-ux.js` stack `.landing-artwork-col` cleanly above the emblem/title on `360px–430px` phones (zero artwork overlap, `0px` overflow) and add `transform`/`opacity`-only reactive card feedback, streak glow, and encouraging mini-toasts honoring `prefers-reduced-motion`.
+- [x] **Tests**: `Phase21MultiCourseModesAndTeenUxTest`.

@@ -49,6 +49,10 @@ public class Playlist {
     @Column(name = "min_episodes_for_bonus")
     private Integer minEpisodesForBonus = 1;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "completion_mode", length = 32)
+    private CourseCompletionMode completionMode = CourseCompletionMode.QUIZ_AND_REFLECTION;
+
     @JsonIgnore
     @OneToMany(mappedBy = "playlist", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("episodeNumber ASC")
@@ -219,6 +223,14 @@ public class Playlist {
 
     public void setMinEpisodesForBonus(Integer minEpisodesForBonus) {
         this.minEpisodesForBonus = minEpisodesForBonus;
+    }
+
+    public CourseCompletionMode getCompletionMode() {
+        return completionMode != null ? completionMode : CourseCompletionMode.QUIZ_AND_REFLECTION;
+    }
+
+    public void setCompletionMode(CourseCompletionMode completionMode) {
+        this.completionMode = completionMode != null ? completionMode : CourseCompletionMode.QUIZ_AND_REFLECTION;
     }
 
     public List<Episode> getEpisodes() {
