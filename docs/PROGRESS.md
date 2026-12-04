@@ -60,5 +60,5 @@ Branch: `feature/multi-course-modes-and-teen-ux`
 - [x] D1 Design foundation (`feature/design-1-foundation`, PR #34 merged)
 - [x] D2 Student home and catalog (`feature/design-2-student-home-catalog`, PR #35 merged)
 - [x] D3 Episode page and quiz experience (`feature/design-3-episode-quiz`, PR #36 merged)
-- [x] D4 Admin polish (`feature/design-4-admin-polish`)
-- [ ] D5 QA and docs
+- [x] D4 Admin polish (`feature/design-4-admin-polish`, PR #37 merged)
+- [x] D5 QA and docs (`feature/design-5-qa-and-docs`)

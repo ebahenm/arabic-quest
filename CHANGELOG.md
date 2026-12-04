@@ -28,3 +28,10 @@ All notable changes to **Turathtona (`arabic-quest`)** are documented here.
 ## [2026-11] — Neon DB Transfer Hotfix & Generator UX (PR #22, PR #23)
 - Migrated legacy `episodes.transcript_text` into `episode_transcripts` and eliminated eager LOB selection from student/admin list queries.
 - Fixed generator card status lines (`Promise.allSettled`), live progress bar, and student watch-note visibility.
+
+## [2026-12] — Starlit Journey Design Upgrade (Phases D1–D5, PRs #34–#38)
+- **D1 — Design Foundation (PR #34)**: Added `tokens.css`, `night-sky.css/js` (desert-night `.webp` assets, CSS twinkling stars, hero SVG dunes, reduced-motion/Data-Saver/low-CPU guards), `components.css`, `docs/DESIGN.md`, and fixed the empty rounded bar under the Course Catalog header.
+- **D2 — Student Home & Catalog (PR #35)**: Added `"Welcome back"` greeting banner, cosmetic ranks (`Seeker`–`Sage`) + XP bar, emoji avatar & teal/violet/amber accent picker, per-course **Constellation Progress** star maps, thumbnail gradient overlays, and replaced the legacy fallback course description.
+- **D3 — Episode & Quiz Experience (PR #36)**: Added rounded theater player card, presentation-only one-question-at-a-time quiz flow with progress stars & sticky nav (regression-tested unchanged submit payload), live `"N / 40 words"` reflection counter, and encouraging result screens.
+- **D4 — Admin Polish (PR #37)**: Added calmer denser admin tokens, browser-persisted Dark/Light toggle, inline SVG icon sprite, daily greeting + mini SVG sparkline, and success toast micro-animations.
+- **D5 — QA & Docs**: Added `360px` zero-overflow & accessibility guards, finalized `README.md`, `CHANGELOG.md`, `docs/DESIGN.md`, and `docs/MOBILE_TEST_CHECKLIST.md` for Samsung Internet & iPhone Safari.

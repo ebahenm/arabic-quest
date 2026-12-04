@@ -46,3 +46,12 @@ Legacy variables (`--bg-main`, `--bg-card`, `--border`, `--text-main`, `--gold`,
 - **Do**: Put new UI code in small `<300`-line modules under `static/` or `static/design/`; render text with `textContent` only; animate only `transform` and `opacity`; test at `360×800`, `390×844`, `430×932`, and `1366×768`.
 - **Don't**: Never use `innerHTML`; never add external CDN scripts or heavy JS libraries; never change reward, grading, watch-credit, or payout rules; never show numeric watch timers to students; keep total new CSS under `40 KB`.
 - **Adding a screen**: Load `/design/tokens.css`, `/design/night-sky.css`, `/design/components.css`, and `/design/night-sky.js`, compose with `.sj-card` / `.sj-btn-*` / `.sj-pill`, and register any new static path in `SecurityConfig.java` if outside `/design/**` or `/images/**`.
+
+---
+
+## 5. Feature Modules (Phases D2–D5)
+
+- **Student Home & Catalog (`catalog-home.js`, `catalog-home.css`, `constellation-progress.js`)**: Personalized greeting over `desert-night-wide-1600.webp`, cosmetic levels (`Seeker`, `Traveler`, `Explorer`, `Scholar`, `Sage`), emoji avatar + accent color (`localStorage` `aq_sj_avatar` / `aq_sj_accent`), and rows-of-10 constellation star maps per course.
+- **Episode & Quiz (`episode-quiz.js`, `episode-quiz.css`)**: Rounded theater player card, presentation-only one-question-at-a-time quiz flow with clickable progress stars and sticky Previous/Next/Submit bar (never alters form inputs or submit payload), and live `"N / 40 words"` written reflection badge.
+- **Admin Polish (`admin-polish.css`, `private-hq/components/admin-polish-ux.js`)**: Calmer dark variant + persisted Dark/Light toggle (`aq_admin_theme`), inline SVG sprite, daily greeting, and plain-SVG activity sparkline.
+- **QA & Budgets**: Total CSS across `static/design/*.css` stays well under `40 KB` (~22 KB), `0px` horizontal overflow at `360px`, `>= 44px` mobile tap targets, WCAG AA contrast, zero `innerHTML`, and zero external CDN scripts.
