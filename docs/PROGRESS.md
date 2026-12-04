@@ -53,3 +53,12 @@ Branch: `feature/multi-course-modes-and-teen-ux`
 - [x] **Part 3 — Saved Playback Position Indicator**: `static/student-playback-position.js` displays `"Saved at MM:SS"` / `"Resuming from MM:SS"` below the YouTube player on pause/leave/re-open with automatic seek to `lastPositionSeconds` and a `"Start from 0:00"` reset button while keeping the anti-cheat watch-credit counter hidden.
 - [x] **Part 4 — Mobile Hero Fix & Teen-Friendly Student Polish**: `static/teen-ux.css` & `static/teen-ux.js` stack `.landing-artwork-col` cleanly above the emblem/title on `360px–430px` phones (zero artwork overlap, `0px` overflow) and add `transform`/`opacity`-only reactive card feedback, streak glow, and encouraging mini-toasts honoring `prefers-reduced-motion`.
 - [x] **Tests**: `Phase21MultiCourseModesAndTeenUxTest`.
+
+---
+
+## Starlit Journey Design Upgrade (5 Phases)
+- [x] D1 Design foundation (`feature/design-1-foundation`)
+- [ ] D2 Student home and catalog
+- [ ] D3 Episode page and quiz experience
+- [ ] D4 Admin polish
+- [ ] D5 QA and docs

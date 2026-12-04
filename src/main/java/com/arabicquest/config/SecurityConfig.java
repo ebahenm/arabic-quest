@@ -209,6 +209,7 @@ public class SecurityConfig {
                     "/site.webmanifest",
                     "/images/**",
                     "/fonts/**",
+                    "/design/**",
                     hqBase,
                     hqBase + "/",
                     hqLogin,

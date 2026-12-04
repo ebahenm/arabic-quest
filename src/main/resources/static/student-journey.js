@@ -225,15 +225,17 @@
     }
 
     async function loadJourney() {
-        if (!localStorage.getItem('aq_student_token')) return;
         const root = document.getElementById('student-journey-hub');
         if (!root) return;
         try {
-            const res = await fetch('/api/student/journey', { headers: authHeaders() });
-            if (!res.ok) return;
+            const res = await fetch('/api/student/journey', { credentials: 'same-origin', headers: authHeaders() });
+            if (!res.ok) { root.hidden = true; return; }
             journeyData = await res.json();
             renderJourney(root);
-        } catch (_) { /* offline or not logged in */ }
+            root.hidden = root.childNodes.length === 0;
+        } catch (_) {
+            root.hidden = true;
+        }
     }
 
     function init() {
@@ -241,7 +243,8 @@
         if (!catalog || document.getElementById('student-journey-hub')) return;
         const section = el('section', 'aq-journey-section');
         section.id = 'student-journey-hub';
-        section.style.cssText = 'margin:0 auto 1.25rem;max-width:1180px;padding:1rem;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:16px;';
+        section.hidden = true;
+        section.style.cssText = 'margin:0 auto 1.25rem;max-width:1180px;padding:1rem;border-radius:16px;';
         catalog.insertBefore(section, catalog.firstChild);
         loadJourney();
     }

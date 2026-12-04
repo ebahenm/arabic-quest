@@ -1,0 +1,64 @@
+/* Starlit Journey Design System — Tokens & Legacy Variable Mapping */
+:root {
+    /* Core Night-Sky Palette */
+    --sj-indigo-deep: #0b1130;
+    --sj-indigo-mid: #1b1f5e;
+    --sj-dusk-violet: #5b3f8c;
+    --sj-horizon-amber: #f59e0b;
+    --sj-warm-peach: #ffb36b;
+    --sj-star-white: #f8fafc;
+    --sj-star-muted: #cbd5e1;
+    --sj-teal: #2dd4bf;
+    --sj-gold: #c9a24d;
+    --sj-emerald: #34d399;
+    --sj-danger: #f87171;
+
+    /* Surfaces (Glass-like cards on night background, WCAG AA contrast >= 4.5:1) */
+    --sj-surface-card: rgba(17, 24, 58, 0.82);
+    --sj-surface-card-solid: #131a40;
+    --sj-surface-subtle: rgba(11, 17, 48, 0.68);
+    --sj-surface-border: rgba(148, 163, 184, 0.22);
+    --sj-surface-border-glow: rgba(45, 212, 191, 0.38);
+
+    /* Radii (friendly 16-24px) */
+    --sj-radius-sm: 12px;
+    --sj-radius-md: 16px;
+    --sj-radius-lg: 20px;
+    --sj-radius-xl: 24px;
+    --sj-radius-pill: 999px;
+
+    /* Spacing */
+    --sj-space-1: 0.25rem;
+    --sj-space-2: 0.5rem;
+    --sj-space-3: 0.75rem;
+    --sj-space-4: 1rem;
+    --sj-space-5: 1.5rem;
+    --sj-space-6: 2rem;
+
+    /* Elevation & Soft Glow */
+    --sj-shadow-card: 0 14px 34px rgba(4, 8, 28, 0.48);
+    --sj-shadow-glow-teal: 0 0 24px rgba(45, 212, 191, 0.22);
+    --sj-shadow-glow-amber: 0 0 24px rgba(245, 158, 11, 0.22);
+
+    /* Motion */
+    --sj-motion-fast: 140ms;
+    --sj-motion-med: 220ms;
+    --sj-motion-slow: 360ms;
+    --sj-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Legacy Variable Compatibility Mapping (keeps all existing screens working) */
+    --bg-main: var(--sj-indigo-deep);
+    --bg-card: var(--sj-surface-card-solid);
+    --bg-subtle: var(--sj-surface-subtle);
+    --border: var(--sj-surface-border);
+    --text-main: var(--sj-star-white);
+    --text-muted: var(--sj-star-muted);
+    --gold: var(--sj-gold);
+    --brand-gold: var(--sj-gold);
+    --brand-cream: var(--sj-star-white);
+    --brand-navy: var(--sj-indigo-deep);
+    --emerald: var(--sj-emerald);
+    --radius-sm: var(--sj-radius-sm);
+    --radius-md: var(--sj-radius-md);
+    --radius-lg: var(--sj-radius-lg);
+}
