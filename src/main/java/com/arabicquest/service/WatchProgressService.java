@@ -47,6 +47,9 @@ public class WatchProgressService {
     private final StudentEpisodeOverrideRepository studentEpisodeOverrideRepository;
     private final UserRepository userRepository;
     private final EpisodeRepository episodeRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CourseCompletionModeService courseCompletionModeService;
+
     private final AutoQuizGenerationService autoQuizGenerationService;
     private final int requiredCapSeconds;
     private final long retryCooldownSeconds;
@@ -504,6 +507,9 @@ public class WatchProgressService {
 
         long cooldown = alreadyPassed ? 0L : getRetryCooldownRemainingSeconds(student.getId(), episode.getId());
         boolean unlocked = alreadyPassed || verified >= required || session.isAdminUnlocked();
+        if (unlocked && !alreadyPassed && courseCompletionModeService != null) {
+            courseCompletionModeService.handleWatchTargetReached(student, episode);
+        }
 
         return new WatchStatusResponse(
                 episode.getId(), WatchMode.ARABIC_SUB, false,

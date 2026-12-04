@@ -644,7 +644,9 @@ public class CourseService {
         long approvedOpen = counts.approvedOpen().getOrDefault(ep.getId(), 0L);
         long draftOpen = counts.draftOpen().getOrDefault(ep.getId(), 0L);
 
-        boolean quizReady = approvedMcq >= QuizService.SESSION_QUESTION_COUNT && approvedOpen >= 1L;
+        CourseCompletionMode cMode = CourseCompletionModeService.resolveMode(ep.getPlaylist());
+        boolean quizReady = (cMode != CourseCompletionMode.QUIZ_AND_REFLECTION)
+                || (approvedMcq >= QuizService.SESSION_QUESTION_COUNT && approvedOpen >= 1L);
         String readinessStatus;
         String readinessLabel;
 
