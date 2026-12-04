@@ -108,6 +108,10 @@ class Phase21MultiCourseModesAndTeenUxTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completionMode").value("WATCH_ONLY"));
 
+        WatchSession woSession = new WatchSession(student, ep, WatchMode.ARABIC_SUB);
+        woSession.setVerifiedWatchSeconds(600);
+        watchSessionRepository.save(woSession);
+
         Episode reloaded = episodeRepository.findByIdWithPlaylist(ep.getId()).orElseThrow();
         Map<String, Object> first = completionModeService.handleWatchTargetReached(student, reloaded);
         Map<String, Object> second = completionModeService.handleWatchTargetReached(student, reloaded);
@@ -172,7 +176,7 @@ class Phase21MultiCourseModesAndTeenUxTest {
             assertTrue(body.lines().count() <= 300, f + " exceeds 300 lines");
         }
         String teenCss = Files.readString(Path.of("src/main/resources/static/teen-ux.css"));
-        assertTrue(teenCss.contains("@media (max-width: 767px)"));
+        assertTrue(teenCss.contains("@media (max-width: 768px)"));
         assertTrue(teenCss.contains("prefers-reduced-motion: reduce"));
     }
 }

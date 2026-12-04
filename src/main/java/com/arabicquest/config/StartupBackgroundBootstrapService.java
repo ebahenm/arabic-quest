@@ -26,6 +26,9 @@ public class StartupBackgroundBootstrapService implements CommandLineRunner {
     private final JdbcTemplate jdbcTemplate;
     private final TranscriptMigrationRunner transcriptMigrationRunner;
     private final GenerationJobService generationJobService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.arabicquest.service.QuizBackfillRunner quizBackfillRunner;
     private final List<Runnable> seedTasks = new CopyOnWriteArrayList<>();
     private final AtomicBoolean bootstrapCompleted = new AtomicBoolean(false);
     private final AtomicBoolean retryLoopScheduled = new AtomicBoolean(false);
@@ -95,6 +98,9 @@ public class StartupBackgroundBootstrapService implements CommandLineRunner {
                 task.run();
             }
             transcriptMigrationRunner.migrateLegacyEpisodeTranscripts();
+            if (quizBackfillRunner != null) {
+                quizBackfillRunner.backfillMissingQuizzes();
+            }
             generationJobService.recoverStaleRunningJobs();
             bootstrapCompleted.set(true);
             log.info("Startup database bootstrap (schema sync, seeds, migrations, job recovery) completed cleanly.");

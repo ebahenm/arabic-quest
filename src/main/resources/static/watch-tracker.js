@@ -222,8 +222,17 @@
                 if ((!wasStarted && status.watchStarted) || (!wasUnlocked && status.quizUnlocked)) {
                     fetchEpisodes();
                 }
-                if (!wasUnlocked && status.quizUnlocked && !currentEpisode.passed && typeof confetti === 'function') {
-                    confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 } });
+                window.dispatchEvent(new CustomEvent('aq:watch-heartbeat-ok', {
+                    detail: { episodeId: currentEpisode.id, positionSeconds: posSec, playing: Boolean(opts.playing) }
+                }));
+                if (!opts.playing) {
+                    window.dispatchEvent(new CustomEvent('aq:player-paused', {
+                        detail: { episodeId: currentEpisode.id, positionSeconds: posSec }
+                    }));
+                }
+                if (!wasUnlocked && status.quizUnlocked && !currentEpisode.passed
+                        && window.TurathtonaMotion && typeof window.TurathtonaMotion.celebratePass === 'function') {
+                    window.TurathtonaMotion.celebratePass(false);
                 }
             } else if (wholeDelta > 0) {
                 pendingWatchedDeltaSeconds += wholeDelta;

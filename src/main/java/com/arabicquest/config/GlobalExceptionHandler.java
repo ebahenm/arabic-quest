@@ -172,6 +172,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex, HttpServletRequest req) {
+        if (isClientDisconnect(ex)) {
+            log.debug("Client disconnected before response completed ({})", ex.getClass().getSimpleName());
+            return null;
+        }
         if (ex instanceof ErrorResponse errResp) {
             HttpStatus st = HttpStatus.resolve(errResp.getStatusCode().value());
             String detail = errResp.getBody().getDetail() != null ? AiErrorSanitizer.sanitizeText(errResp.getBody().getDetail()) : "Request error";
@@ -210,5 +214,28 @@ public class GlobalExceptionHandler {
 
     public static String newCorrelationId() {
         return "err-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    public static boolean isClientDisconnect(Throwable ex) {
+        Throwable cur = ex;
+        int depth = 0;
+        while (cur != null && depth++ < 8) {
+            String name = cur.getClass().getName();
+            if (name.endsWith("ClientAbortException") || name.endsWith("AsyncRequestNotUsableException")) {
+                return true;
+            }
+            if (cur instanceof java.io.IOException) {
+                String msg = cur.getMessage();
+                if (msg != null) {
+                    String lower = msg.toLowerCase(java.util.Locale.ROOT);
+                    if (lower.contains("broken pipe") || lower.contains("connection reset by peer")
+                            || lower.contains("aborted by the software")) {
+                        return true;
+                    }
+                }
+            }
+            cur = cur.getCause();
+        }
+        return false;
     }
 }

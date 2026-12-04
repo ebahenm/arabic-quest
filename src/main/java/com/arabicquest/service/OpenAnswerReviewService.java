@@ -191,35 +191,12 @@ public class OpenAnswerReviewService {
 
         submission = openAnswerSubmissionRepository.save(submission);
 
-        // Immediate and idempotent reward claim creation
-        boolean rewardCreated = false;
-        BigDecimal episodeRate = resolveEpisodeRewardRate(episode, submission.getWatchMode());
-        if (!episodeRewardClaimRepository.existsByStudentIdAndEpisodeId(student.getId(), episode.getId())) {
-            try {
-                episodeRewardClaimRepository.save(new EpisodeRewardClaim(
-                        student,
-                        episode,
-                        submission.getWatchMode(),
-                        episodeRate
-                ));
-                episodeRewardClaimRepository.flush();
-                rewardCreated = true;
-            } catch (Exception ex) {
-                log.info("Concurrent reward claim creation handled idempotently for student {} ep {}",
-                        student.getId(), episode.getId());
-            }
-        }
-
-        // Check course completion bonus
-        Map<String, Object> bonusResult = checkCourseCompletionBonus(student, episode.getPlaylist());
-        boolean bonusAwarded = (boolean) bonusResult.getOrDefault("bonusAwarded", false);
-        BigDecimal bonusAmount = (BigDecimal) bonusResult.getOrDefault("bonusAmount", BigDecimal.ZERO);
-        BigDecimal newEarned = rewardCreated
-                ? episodeRewardClaimRepository.calculateTotalEpisodeRewardsByStudent(student.getId())
-                    .add(playlistBonusClaimRepository.calculateTotalBonusesByStudent(student.getId()))
-                : BigDecimal.ZERO;
-        NotificationDomainEvents.publishPassAndReflectionEventsSafely(
-                eventPublisher, student, episode, episodeRate, newEarned, rewardCreated, bonusAwarded, bonusAmount);
+        // Immediate and idempotent reward claim creation + course bonus + notifications
+        Map<String, Object> award = awardEpisodeCompletionIdempotently(student, episode, submission.getWatchMode());
+        boolean rewardCreated = Boolean.TRUE.equals(award.get("rewardCreated"));
+        BigDecimal episodeRate = (BigDecimal) award.get("episodeRate");
+        boolean bonusAwarded = Boolean.TRUE.equals(award.get("bonusAwarded"));
+        BigDecimal bonusAmount = (BigDecimal) award.get("bonusAmount");
 
         return new OpenQuestionStudentResponse(
                 episode.getId(),
@@ -239,7 +216,38 @@ public class OpenAnswerReviewService {
         );
     }
 
-    private void validateWrittenAnswer(String text, Long episodeId, Long studentId) {
+    public Map<String, Object> awardEpisodeCompletionIdempotently(User student, Episode episode, WatchMode mode) {
+        boolean rewardCreated = false;
+        BigDecimal episodeRate = resolveEpisodeRewardRate(episode, mode);
+        if (!episodeRewardClaimRepository.existsByStudentIdAndEpisodeId(student.getId(), episode.getId())) {
+            try {
+                episodeRewardClaimRepository.saveAndFlush(new EpisodeRewardClaim(student, episode, mode, episodeRate));
+                rewardCreated = true;
+            } catch (Exception ex) {
+                log.info("Concurrent reward claim creation handled idempotently for student {} ep {}",
+                        student.getId(), episode.getId());
+            }
+        }
+        Map<String, Object> bonusResult = checkCourseCompletionBonus(student, episode.getPlaylist());
+        boolean bonusAwarded = (boolean) bonusResult.getOrDefault("bonusAwarded", false);
+        BigDecimal bonusAmount = (BigDecimal) bonusResult.getOrDefault("bonusAmount", BigDecimal.ZERO);
+        BigDecimal newEarned = rewardCreated
+                ? episodeRewardClaimRepository.calculateTotalEpisodeRewardsByStudent(student.getId())
+                    .add(playlistBonusClaimRepository.calculateTotalBonusesByStudent(student.getId()))
+                : BigDecimal.ZERO;
+        NotificationDomainEvents.publishPassAndReflectionEventsSafely(
+                eventPublisher, student, episode, episodeRate, newEarned, rewardCreated, bonusAwarded, bonusAmount);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rewardCreated", rewardCreated);
+        out.put("episodeRate", episodeRate);
+        out.put("rewardAmount", rewardCreated ? episodeRate : BigDecimal.ZERO);
+        out.put("bonusAwarded", bonusAwarded);
+        out.put("bonusAmount", bonusAmount);
+        return out;
+    }
+
+    public void validateWrittenAnswer(String text, Long episodeId, Long studentId) {
         if (text.isEmpty()) {
             throw new IllegalArgumentException("Your written answer cannot be blank.");
         }
@@ -274,7 +282,7 @@ public class OpenAnswerReviewService {
         }
     }
 
-    private void validateAnswerNotCopyingPrompt(String answer, String prompt) {
+    public void validateAnswerNotCopyingPrompt(String answer, String prompt) {
         if (prompt == null || prompt.isBlank()) {
             return;
         }
