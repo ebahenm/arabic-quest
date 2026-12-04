@@ -57,8 +57,8 @@ Branch: `feature/multi-course-modes-and-teen-ux`
 ---
 
 ## Starlit Journey Design Upgrade (5 Phases)
-- [x] D1 Design foundation (`feature/design-1-foundation`)
-- [ ] D2 Student home and catalog
+- [x] D1 Design foundation (`feature/design-1-foundation`, PR #34 merged)
+- [x] D2 Student home and catalog (`feature/design-2-student-home-catalog`)
 - [ ] D3 Episode page and quiz experience
 - [ ] D4 Admin polish
 - [ ] D5 QA and docs
