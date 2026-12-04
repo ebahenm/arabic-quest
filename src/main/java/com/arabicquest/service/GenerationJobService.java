@@ -35,6 +35,9 @@ public class GenerationJobService {
     private final GeminiTextClient geminiTextClient;
     private final ClaudeClient claudeClient;
     private final AiUsageGuard aiUsageGuard;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DeepSeekClient deepSeekClient;
+
     private final TransactionTemplate requiresNewTx;
     private final ExecutorService singleWorkerExecutor;
     private final ConcurrentHashMap<Long, CompletableFuture<GenerationJob>> jobFutures = new ConcurrentHashMap<>();
@@ -170,7 +173,8 @@ public class GenerationJobService {
         GenerationJob created = requiresNewTx.execute(st -> {
             Episode ep = episodeRepository.findById(episodeId)
                     .orElseThrow(() -> new IllegalArgumentException("Episode not found"));
-            String defaultModel = claudeClient.isConfigured() ? claudeClient.getModel() : geminiTextClient.getModel();
+            String defaultModel = claudeClient.isConfigured() ? claudeClient.getModel()
+                    : (deepSeekClient != null && deepSeekClient.isConfigured() ? deepSeekClient.getModel() : geminiTextClient.getModel());
             String model = (writerModel != null && !writerModel.isBlank()) ? writerModel.trim() : defaultModel;
             GenerationJob job = new GenerationJob(ep, model, autoTriggered);
             return jobRepository.save(job);
