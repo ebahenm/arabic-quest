@@ -1,0 +1,200 @@
+/* Phase D2 — Student Home Greeting, Cosmetic Levels, Accent Picker, Constellation Stars & Course Card Polish */
+
+/* User-chosen accent color overrides (non-sensitive localStorage preference) */
+:root,
+[data-sj-accent="teal"] {
+    --sj-accent: #2dd4bf;
+    --sj-accent-glow: rgba(45, 212, 191, 0.35);
+}
+[data-sj-accent="violet"] {
+    --sj-accent: #a78bfa;
+    --sj-accent-glow: rgba(167, 139, 250, 0.35);
+}
+[data-sj-accent="amber"] {
+    --sj-accent: #f59e0b;
+    --sj-accent-glow: rgba(245, 158, 11, 0.35);
+}
+
+/* Greeting & Cosmetic Level Bar */
+.sj-greeting-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 1.05rem;
+    margin-bottom: 1rem;
+    border-radius: var(--sj-radius-md);
+    background-image:
+        linear-gradient(120deg, rgba(11, 17, 48, 0.88), rgba(27, 31, 94, 0.72)),
+        url('/images/desert-night-wide-1600.webp');
+    background-size: cover;
+    background-position: center;
+    border: 1px solid var(--sj-accent-glow);
+}
+
+.sj-greeting-left {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.sj-avatar-btn {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    min-height: 52px;
+    border-radius: 50%;
+    border: 2px solid var(--sj-accent);
+    background: rgba(11, 17, 48, 0.82);
+    font-size: 1.55rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform var(--sj-motion-fast) var(--sj-ease-out);
+}
+.sj-avatar-btn:active {
+    transform: scale(0.92);
+}
+
+.sj-greeting-title {
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: var(--sj-star-white);
+}
+
+.sj-level-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    margin-top: 0.25rem;
+}
+
+.sj-level-sub {
+    font-size: 0.78rem;
+    color: var(--sj-star-muted);
+}
+
+.sj-xp-track {
+    height: 7px;
+    width: 100%;
+    max-width: 240px;
+    margin-top: 0.45rem;
+}
+
+/* Accent Color Picker */
+.sj-accent-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sj-accent-dot {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(248, 250, 252, 0.35);
+    cursor: pointer;
+    padding: 0;
+    transition: transform var(--sj-motion-fast) var(--sj-ease-out);
+}
+.sj-accent-dot.active {
+    border-color: #f8fafc;
+    transform: scale(1.14);
+}
+.sj-accent-teal { background: #2dd4bf; }
+.sj-accent-violet { background: #a78bfa; }
+.sj-accent-amber { background: #f59e0b; }
+
+/* Constellation Star Map */
+.sj-constellation {
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--sj-radius-sm);
+    background: rgba(11, 17, 48, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.sj-constellation-complete {
+    border-color: rgba(52, 211, 153, 0.55);
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.22);
+}
+
+.sj-constellation-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--sj-star-muted);
+    margin-bottom: 0.4rem;
+}
+.sj-constellation-complete .sj-constellation-label {
+    color: var(--sj-emerald);
+}
+
+.sj-star-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 5px;
+    flex-wrap: wrap;
+}
+
+.sj-star-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.sj-star-lit {
+    background: var(--sj-accent);
+    box-shadow: 0 0 8px var(--sj-accent-glow);
+}
+.sj-star-next {
+    background: var(--sj-horizon-amber);
+    animation: sj-next-star-pulse 1.8s ease-in-out infinite alternate;
+}
+.sj-star-dim {
+    background: rgba(148, 163, 184, 0.28);
+}
+
+@keyframes sj-next-star-pulse {
+    from { opacity: 0.5; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1.18); }
+}
+
+/* Course Card Thumbnail Gradient Overlay */
+.course-cover-wrap {
+    position: relative;
+    overflow: hidden;
+}
+.course-cover-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(11, 17, 48, 0.05) 35%, rgba(11, 17, 48, 0.72) 100%);
+}
+
+/* Landing page friendly subtitle */
+.sj-landing-subline {
+    font-size: 0.92rem;
+    color: var(--sj-teal);
+    margin: 0;
+    font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sj-star-next {
+        animation: none !important;
+    }
+    .sj-avatar-btn:active,
+    .sj-accent-dot.active {
+        transform: none !important;
+    }
+}
