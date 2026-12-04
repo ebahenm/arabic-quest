@@ -61,3 +61,11 @@ Test at `360px` (Samsung Galaxy S), `375px` (iPhone SE/mini), `390px` (iPhone 14
   - Confirm all interactive buttons/toggles meet `>= 44px` tap height on phones and have clear `:focus-visible` outlines.
   - Enable **Reduce Motion** in OS settings: confirm View Transitions, count-ups, and pass celebration particles are disabled immediately.
 - [ ] **Admin Console on Phone**: Open Home, Students (Student 360 + course-grouped Episode Overrides), Quiz Bank (Next-5 Queue + Review Inbox), and Health / Settings (Runtime Toggles) on `360px–430px` — confirm clean stacking and no clipped buttons.
+
+## 8. Starlit Journey Final Phone QA (Samsung Internet & iPhone Safari)
+Test on a Samsung Android phone (Samsung Internet / Chrome) and an iPhone (Safari) at `360×800`, `390×844`, and `430×932`:
+- [ ] **Landing Page**: Confirm the scholar artwork sits cleanly in its rounded top frame with **no dark overlay** and **>= 16px gap** above the gold emblem, title, subtitle, and `Sign in` button (zero overlap, `0px` horizontal overflow).
+- [ ] **Course Catalog & Student Home**: Confirm **no empty rounded bar** appears under the header; verify `"Welcome back, <name>"`, cosmetic rank + XP bar, emoji avatar tap-to-switch, teal/violet/amber accent dots, **Constellation Progress** star rows, and zero occurrences of `"Master Arabic listening comprehension episode by episode."`.
+- [ ] **Episode Theater & 1-by-1 Quiz**: Confirm rounded video theater frame, `"Saved at MM:SS"` / `"Resuming from MM:SS"` + `"Start from 0:00"` reset, one-question-at-a-time quiz with clickable progress stars and sticky Previous/Next/Submit bar, and live `"N / 40 words"` counter turning green at 40 words.
+- [ ] **Admin Polish on Phone**: Toggle **Light / Dark Mode** in Admin header, reload, confirm theme persists; verify Home daily greeting + sparkline and clean stacking at `360px`.
+- [ ] **Reduced Motion & Data Saver**: Turn on OS **Reduce Motion** (or browser Data Saver) — confirm twinkling stars stop/hide immediately and animations respect `prefers-reduced-motion`.

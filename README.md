@@ -174,3 +174,13 @@ mvn spring-boot:run
 - **Student Journey & PWA**: Students get a **My Journey** hub ("Continue Episode N", per-course SVG progress rings, streak counter, weekly goal, cosmetic badges, Favorites), post-pass **"What you learned"** recaps (zero AI calls), private per-episode **Notes**, friendly fail re-watch timestamps, and an installable PWA (`sw.js` static shell only + `offline.html`).
 - **Motion & Accessibility**: Lightweight `motion.css` / `motion.js` (<5 KB, `transform`/`opacity` only, `prefers-reduced-motion`, `:focus-visible`, 44px mobile tap targets).
 - **Operations & Recovery**: See [docs/RUNBOOK.md](docs/RUNBOOK.md) for site-down recovery, Render logs, Neon quota checks, redeploy, and backup restore, and [CHANGELOG.md](CHANGELOG.md) for release history.
+
+---
+
+## Starlit Journey Design System (Phases D1–D5)
+
+- **Design Foundation (`static/design/`)**: Unified Starlit Journey tokens (`tokens.css`), CSS-only twinkling night-sky background + hero dune silhouette (`night-sky.css` / `night-sky.js`, auto-disabled for `prefers-reduced-motion`, Data Saver, and `<= 4`-core devices, paused when tab is hidden), and frosted-glass components (`components.css`).
+- **Student Home & Catalog**: Personalized `"Welcome back, <name>"` greeting with desert-night wide band, cosmetic ranks (`Seeker` -> `Sage`) + XP bar, emoji avatar & accent picker (`localStorage`), and per-course **Constellation Progress** maps (`constellation-progress.js`, `catalog-home.js`).
+- **Episode & Quiz Experience**: Rounded theater player card, presentation-only one-question-at-a-time quiz flow with clickable progress stars and sticky Previous/Next/Submit bar (unchanged submit payload & scoring), live `"N / 40 words"` reflection counter, and warm result screens (`episode-quiz.js`).
+- **Admin Polish**: Calmer, denser Starlit admin variant with a browser-persisted Dark/Light toggle, inline SVG icon sprite, daily greeting, mini SVG activity sparkline, and subtle success toast micro-animations (`admin-polish.css`, `admin-polish-ux.js`).
+- **Design Guide**: See [docs/DESIGN.md](docs/DESIGN.md) for tokens, components, performance budgets (`< 40 KB` total design CSS), and rules for adding new screens.

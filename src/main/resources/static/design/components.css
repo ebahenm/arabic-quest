@@ -149,3 +149,30 @@
         transform: none !important;
     }
 }
+
+/* Phase D5: Narrow-screen (360px) zero-overflow & accessibility guards */
+.sj-card, .sj-greeting-bar, .sj-constellation, .sj-quiz-progress-bar, .quiz-submit-sticky-bar {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+}
+
+@media (max-width: 480px) {
+    html, body, main, section, .portal-container {
+        overflow-x: clip;
+        max-width: 100%;
+    }
+    .sj-greeting-bar {
+        padding: 0.8rem 0.85rem;
+    }
+    .sj-quiz-progress-bar,
+    .quiz-submit-sticky-bar {
+        padding: 0.6rem 0.7rem;
+    }
+    .sj-q-star {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        min-height: 28px;
+    }
+}
