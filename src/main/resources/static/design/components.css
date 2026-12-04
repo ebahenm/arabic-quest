@@ -1,0 +1,151 @@
+/* Starlit Journey Base Components — Glass Cards, Buttons, Pills, Progress Bars, Inputs, Toasts & Modals */
+
+/* Glass-like cards on night-sky background */
+.sj-card,
+.course-catalog-card,
+.syllabus-hero-card,
+.vocab-drawer,
+.quiz-box,
+.auth-card,
+.aq-journey-section {
+    background: var(--sj-surface-card);
+    border: 1px solid var(--sj-surface-border);
+    border-radius: var(--sj-radius-lg);
+    box-shadow: var(--sj-shadow-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+/* Fix empty rounded bar bug: never display empty journey/banner containers */
+.aq-journey-section:empty,
+#student-journey-hub:empty,
+#student-journey-hub[hidden] {
+    display: none !important;
+}
+
+/* Buttons: Primary, Ghost, Danger — 44px minimum tap target, transform/opacity transitions only */
+.sj-btn,
+.btn-primary,
+.btn-ghost,
+.btn-danger-outline,
+.landing-signin-btn {
+    min-height: 44px;
+    border-radius: var(--sj-radius-sm);
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform var(--sj-motion-fast) var(--sj-ease-out), opacity var(--sj-motion-fast) ease;
+}
+
+.sj-btn-primary,
+.btn-primary,
+.landing-signin-btn {
+    background: linear-gradient(135deg, var(--sj-horizon-amber), var(--sj-warm-peach));
+    color: #0b1130;
+    border: 1px solid rgba(255, 179, 107, 0.75);
+    box-shadow: var(--sj-shadow-glow-amber);
+}
+
+.sj-btn-ghost,
+.btn-ghost {
+    background: rgba(17, 24, 58, 0.65);
+    color: var(--sj-star-white);
+    border: 1px solid var(--sj-surface-border);
+}
+
+.sj-btn-danger,
+.btn-danger-outline {
+    background: rgba(248, 113, 113, 0.14);
+    color: #fecaca;
+    border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+.sj-btn:active,
+.btn-primary:active,
+.btn-ghost:active,
+.landing-signin-btn:active {
+    transform: scale(0.975);
+}
+
+/* Pills & Badges */
+.sj-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--sj-radius-pill);
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: rgba(45, 212, 191, 0.14);
+    color: var(--sj-teal);
+    border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
+.sj-pill-gold {
+    background: rgba(201, 162, 77, 0.16);
+    color: #fde68a;
+    border-color: rgba(201, 162, 77, 0.45);
+}
+
+.sj-pill-success {
+    background: rgba(52, 211, 153, 0.16);
+    color: var(--sj-emerald);
+    border-color: rgba(52, 211, 153, 0.4);
+}
+
+/* Progress Bars */
+.progress-bar-bg,
+.sj-progress-track {
+    background: rgba(148, 163, 184, 0.2);
+    border-radius: var(--sj-radius-pill);
+    overflow: hidden;
+}
+
+.progress-bar-fill,
+.sj-progress-fill {
+    background: linear-gradient(90deg, var(--sj-teal), var(--sj-emerald));
+    border-radius: var(--sj-radius-pill);
+}
+
+/* Inputs & Selects */
+.text-input,
+.select-input,
+.sj-input {
+    min-height: 44px;
+    background: var(--sj-surface-subtle);
+    color: var(--sj-star-white);
+    border: 1px solid var(--sj-surface-border);
+    border-radius: var(--sj-radius-sm);
+}
+
+/* Modals & Toasts */
+.modal-dialog,
+.sj-modal {
+    background: var(--sj-surface-card-solid);
+    border: 1px solid var(--sj-surface-border-glow);
+    border-radius: var(--sj-radius-xl);
+    box-shadow: var(--sj-shadow-card), var(--sj-shadow-glow-teal);
+}
+
+.aq-toast,
+.aq-teen-toast {
+    background: var(--sj-surface-card-solid);
+    color: var(--sj-star-white);
+    border: 1px solid var(--sj-surface-border-glow);
+    border-radius: var(--sj-radius-md);
+}
+
+/* Accessible focus rings */
+:focus-visible {
+    outline: 2px solid var(--sj-teal);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sj-btn, .btn-primary, .btn-ghost, .landing-signin-btn {
+        transition: none !important;
+    }
+    .sj-btn:active, .btn-primary:active, .btn-ghost:active, .landing-signin-btn:active {
+        transform: none !important;
+    }
+}
