@@ -507,8 +507,10 @@ public class WatchProgressService {
 
         long cooldown = alreadyPassed ? 0L : getRetryCooldownRemainingSeconds(student.getId(), episode.getId());
         boolean unlocked = alreadyPassed || verified >= required || session.isAdminUnlocked();
-        if (unlocked && !alreadyPassed && courseCompletionModeService != null) {
-            courseCompletionModeService.handleWatchTargetReached(student, episode);
+        boolean verifiedTargetMet = verified >= required;
+        boolean adminUnlockedOnly = session.isAdminUnlocked() && !verifiedTargetMet;
+        if (verifiedTargetMet && !alreadyPassed && courseCompletionModeService != null) {
+            courseCompletionModeService.handleWatchTargetReached(student, episode, verifiedTargetMet, adminUnlockedOnly);
         }
 
         return new WatchStatusResponse(

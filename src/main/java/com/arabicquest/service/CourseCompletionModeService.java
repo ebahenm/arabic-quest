@@ -1,10 +1,15 @@
-// Handles flexible course completion modes (WATCH_ONLY auto-completion & REFLECTION_ONLY without MCQs) with idempotent reward awarding.
+// Handles flexible course completion modes (WATCH_ONLY & REFLECTION_ONLY), delegating to the real reward/notification/validation path with REQUIRES_NEW concurrency safety.
 package com.arabicquest.service;
 
 import com.arabicquest.model.*;
 import com.arabicquest.repository.*;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -15,26 +20,30 @@ public class CourseCompletionModeService {
     private final PlaylistRepository playlistRepo;
     private final EpisodeRepository episodeRepo;
     private final QuizAttemptRepository attemptRepo;
-    private final EpisodeRewardClaimRepository rewardClaimRepo;
-    private final PlaylistBonusClaimRepository bonusClaimRepo;
+    private final WatchSessionRepository watchSessionRepo;
     private final OpenQuestionRepository openQuestionRepo;
     private final OpenAnswerSubmissionRepository openAnswerRepo;
     private final WatchProgressService watchProgressService;
+    private final OpenAnswerReviewService openAnswerReviewService;
+    private final TransactionTemplate requiresNewTx;
 
     public CourseCompletionModeService(
             PlaylistRepository playlistRepo, EpisodeRepository episodeRepo,
-            QuizAttemptRepository attemptRepo, EpisodeRewardClaimRepository rewardClaimRepo,
-            PlaylistBonusClaimRepository bonusClaimRepo, OpenQuestionRepository openQuestionRepo,
-            OpenAnswerSubmissionRepository openAnswerRepo,
-            @org.springframework.context.annotation.Lazy WatchProgressService watchProgressService) {
+            QuizAttemptRepository attemptRepo, WatchSessionRepository watchSessionRepo,
+            OpenQuestionRepository openQuestionRepo, OpenAnswerSubmissionRepository openAnswerRepo,
+            @Lazy WatchProgressService watchProgressService,
+            @Lazy OpenAnswerReviewService openAnswerReviewService,
+            PlatformTransactionManager txManager) {
         this.playlistRepo = playlistRepo;
         this.episodeRepo = episodeRepo;
         this.attemptRepo = attemptRepo;
-        this.rewardClaimRepo = rewardClaimRepo;
-        this.bonusClaimRepo = bonusClaimRepo;
+        this.watchSessionRepo = watchSessionRepo;
         this.openQuestionRepo = openQuestionRepo;
         this.openAnswerRepo = openAnswerRepo;
         this.watchProgressService = watchProgressService;
+        this.openAnswerReviewService = openAnswerReviewService;
+        this.requiresNewTx = new TransactionTemplate(txManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public static CourseCompletionMode resolveMode(Playlist playlist) {
@@ -49,24 +58,44 @@ public class CourseCompletionModeService {
                 .orElseThrow(() -> new IllegalArgumentException("Course not found"));
         course.setCompletionMode(mode != null ? mode : CourseCompletionMode.QUIZ_AND_REFLECTION);
         playlistRepo.save(course);
-        return Map.of("courseId", course.getId(), "completionMode", course.getCompletionMode().name(), "saved", true);
+        // Never retroactively awards episodes already watched to target
+        return Map.of(
+                "courseId", course.getId(),
+                "completionMode", course.getCompletionMode().name(),
+                "studentsWithProgress", countStudentsWithProgressInCourse(course.getId()),
+                "saved", true);
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> getCourseCompletionMode(Long courseId) {
         Playlist course = playlistRepo.findById(courseId)
                 .orElseThrow(() -> new IllegalArgumentException("Course not found"));
-        return Map.of("courseId", course.getId(), "completionMode", resolveMode(course).name());
+        return Map.of(
+                "courseId", course.getId(),
+                "completionMode", resolveMode(course).name(),
+                "studentsWithProgress", countStudentsWithProgressInCourse(course.getId()));
     }
 
-    @Transactional
-    public Map<String, Object> handleWatchTargetReached(User student, Episode episode) {
+    public Map<String, Object> handleWatchTargetReached(User student, Episode episode, boolean verifiedWatchMet, boolean adminUnlockedOnly) {
         if (student == null || episode == null) return Map.of("autoCompleted", false);
         CourseCompletionMode mode = resolveMode(episode.getPlaylist());
         if (mode != CourseCompletionMode.WATCH_ONLY) {
             return Map.of("autoCompleted", false, "completionMode", mode.name());
         }
-        return completeEpisodeIdempotently(student, episode);
+        // Admin unlock must NEVER create a reward; require real verified watch credit
+        if (!verifiedWatchMet || adminUnlockedOnly) {
+            return Map.of("autoCompleted", false, "reason", "Verified watch credit required");
+        }
+        return completeInIsolatedTx(student, episode);
+    }
+
+    public Map<String, Object> handleWatchTargetReached(User student, Episode episode) {
+        if (student == null || episode == null) return Map.of("autoCompleted", false);
+        int req = watchProgressService.computeRequiredWatchSeconds(episode);
+        Optional<WatchSession> ws = watchSessionRepo.findByStudentIdAndEpisodeId(student.getId(), episode.getId());
+        boolean verifiedMet = req <= 0 || (ws.isPresent() && ws.get().getVerifiedWatchSeconds() >= req);
+        boolean adminOnly = ws.isPresent() && ws.get().isAdminUnlocked() && !verifiedMet;
+        return handleWatchTargetReached(student, episode, verifiedMet, adminOnly);
     }
 
     @Transactional(readOnly = true)
@@ -102,11 +131,8 @@ public class CourseCompletionModeService {
         if (!watchProgressService.isQuizUnlockedForSubmission(student.getId(), ep)) {
             throw new IllegalStateException("Please finish watching the required portion of the episode first.");
         }
-        String text = rawAnswer == null ? "" : rawAnswer.trim();
-        String[] words = text.isEmpty() ? new String[0] : text.split("\\s+");
-        if (words.length < 40 || text.length() > 2000) {
-            throw new IllegalArgumentException("Written reflection must be at least 40 words (max 2,000 characters).");
-        }
+        String trimmed = rawAnswer == null ? "" : rawAnswer.trim();
+        openAnswerReviewService.validateWrittenAnswer(trimmed, episodeId, student.getId());
 
         OpenQuestion oq = openQuestionRepo.findByEpisodeIdAndStatusAndActiveTrueOrderByIdAsc(episodeId, QuestionStatus.APPROVED)
                 .stream().findFirst().orElseGet(() -> {
@@ -118,45 +144,66 @@ public class CourseCompletionModeService {
                     created.setSource("SYSTEM");
                     return openQuestionRepo.save(created);
                 });
+        openAnswerReviewService.validateAnswerNotCopyingPrompt(trimmed, oq.getPromptText());
 
+        WatchMode effectiveMode = watchProgressService.resolveEffectiveWatchMode(student.getId(), episodeId, WatchMode.ARABIC_SUB);
         OpenAnswerSubmission sub = openAnswerRepo.findByStudentIdAndEpisodeId(student.getId(), episodeId)
-                .orElseGet(() -> new OpenAnswerSubmission(student, ep, oq, WatchMode.ARABIC_SUB, text));
-        sub.setAnswerText(text);
+                .orElseGet(() -> new OpenAnswerSubmission(student, ep, oq, effectiveMode, trimmed));
+        sub.setAnswerText(trimmed);
         sub.setStatus(OpenAnswerStatus.APPROVED);
+        sub.setReadByAdmin(false);
         openAnswerRepo.save(sub);
 
-        Map<String, Object> completion = completeEpisodeIdempotently(student, ep);
+        Map<String, Object> completion = completeEpisodeInCurrentTx(student, ep, effectiveMode);
         Map<String, Object> out = new LinkedHashMap<>(completion);
         out.put("submissionId", sub.getId());
         out.put("message", "Reflection saved and episode completed!");
         return out;
     }
 
-    private Map<String, Object> completeEpisodeIdempotently(User student, Episode episode) {
+    @Transactional
+    public Map<String, Object> resetSavedPlaybackPosition(User student, Long episodeId) {
+        watchSessionRepo.findByStudentIdAndEpisodeId(student.getId(), episodeId).ifPresent(ws -> {
+            ws.setLastPositionSeconds(0);
+            watchSessionRepo.save(ws);
+        });
+        return Map.of("episodeId", episodeId, "lastPositionSeconds", 0, "reset", true);
+    }
+
+    private Map<String, Object> completeInIsolatedTx(User student, Episode episode) {
+        try {
+            WatchMode effectiveMode = watchProgressService.resolveEffectiveWatchMode(student.getId(), episode.getId(), WatchMode.ARABIC_SUB);
+            Map<String, Object> res = requiresNewTx.execute(status -> completeEpisodeInCurrentTx(student, episode, effectiveMode));
+            return res != null ? res : Map.of("autoCompleted", true, "passed", true, "rewardAmount", BigDecimal.ZERO, "courseBonusAwarded", false);
+        } catch (DataIntegrityViolationException ex) {
+            return Map.of("autoCompleted", true, "passed", true, "rewardAmount", BigDecimal.ZERO, "courseBonusAwarded", false);
+        }
+    }
+
+    private Map<String, Object> completeEpisodeInCurrentTx(User student, Episode episode, WatchMode effectiveMode) {
         boolean alreadyPassed = attemptRepo.existsByStudentIdAndEpisodeIdAndPassedTrue(student.getId(), episode.getId());
-        boolean alreadyClaimed = rewardClaimRepo.existsByStudentIdAndEpisodeId(student.getId(), episode.getId());
-        BigDecimal reward = CourseService.resolveEpisodeReward(episode.getPlaylist());
-        BigDecimal awarded = BigDecimal.ZERO;
-
-        if (!alreadyClaimed) {
-            rewardClaimRepo.save(new EpisodeRewardClaim(student, episode, WatchMode.ARABIC_SUB, reward));
-            awarded = reward;
-        }
         if (!alreadyPassed) {
-            attemptRepo.save(new QuizAttempt(student, episode, WatchMode.ARABIC_SUB, 100.0, true, awarded));
+            attemptRepo.saveAndFlush(new QuizAttempt(student, episode, effectiveMode, 100.0, true, BigDecimal.ZERO));
         }
+        Map<String, Object> award = openAnswerReviewService.awardEpisodeCompletionIdempotently(student, episode, effectiveMode);
+        return Map.of(
+                "autoCompleted", true,
+                "passed", true,
+                "rewardAmount", award.getOrDefault("rewardAmount", BigDecimal.ZERO),
+                "courseBonusAwarded", award.getOrDefault("bonusAwarded", false));
+    }
 
-        boolean bonusAwarded = false;
-        Playlist course = episode.getPlaylist();
-        if (course != null && !bonusClaimRepo.existsByStudentIdAndPlaylistId(student.getId(), course.getId())) {
-            List<Episode> activeEps = episodeRepo.findActiveByPlaylistIdOrderByEpisodeNumberAsc(course.getId());
-            long passedInCourse = attemptRepo.countPassedEpisodesByStudentAndPlaylist(student.getId(), course.getId());
-            if (!activeEps.isEmpty() && passedInCourse >= activeEps.size()) {
-                BigDecimal bonus = CourseService.resolveCompletionBonus(course);
-                bonusClaimRepo.save(new PlaylistBonusClaim(student, course, bonus));
-                bonusAwarded = true;
+    private long countStudentsWithProgressInCourse(Long courseId) {
+        List<Episode> eps = episodeRepo.findActiveByPlaylistIdOrderByEpisodeNumberAsc(courseId);
+        if (eps.isEmpty()) return 0L;
+        Set<Long> epIds = new HashSet<>();
+        for (Episode ep : eps) epIds.add(ep.getId());
+        Set<Long> studentIds = new HashSet<>();
+        for (WatchSession ws : watchSessionRepo.findAll()) {
+            if (ws.getEpisode() != null && epIds.contains(ws.getEpisode().getId()) && ws.getStudent() != null) {
+                studentIds.add(ws.getStudent().getId());
             }
         }
-        return Map.of("autoCompleted", true, "passed", true, "rewardAmount", awarded, "courseBonusAwarded", bonusAwarded);
+        return studentIds.size();
     }
 }

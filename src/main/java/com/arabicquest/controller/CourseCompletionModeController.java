@@ -55,6 +55,12 @@ public class CourseCompletionModeController {
         return ResponseEntity.ok(completionModeService.submitReflectionOnly(requireUser(auth), episodeId, answer));
     }
 
+    @PostMapping("/api/student/episodes/{episodeId}/reset-position")
+    @PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> resetSavedPosition(@PathVariable Long episodeId, Authentication auth) {
+        return ResponseEntity.ok(completionModeService.resetSavedPlaybackPosition(requireUser(auth), episodeId));
+    }
+
     private User requireUser(Authentication auth) {
         return userRepository.findByUsername(auth.getName())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));

@@ -1,9 +1,8 @@
-// Displays saved video timestamp ("Saved at MM:SS" / "Resuming from MM:SS") below the YouTube player with auto-seek and "Start from 0:00" reset (anti-cheat watch-credit timer stays hidden).
+// Displays saved video timestamp ("Saved at MM:SS" after heartbeat succeeds / "Resuming from MM:SS") below the YouTube player with auto-seek and server-backed "Start from 0:00" reset.
 (function () {
     'use strict';
 
     let currentEpisodeId = null;
-    let lastKnownPos = 0;
     let seekTimer = null;
 
     function el(tag, cls, text) {
@@ -24,7 +23,7 @@
 
     function authHeaders() {
         const t = localStorage.getItem('aq_student_token');
-        return t ? { 'Authorization': 'Bearer ' + t } : {};
+        return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
     }
 
     function storageKey(epId) {
@@ -38,19 +37,25 @@
         if (!bar) {
             bar = el('div', 'aq-saved-pos-bar');
             bar.id = 'aq-saved-position-bar';
-            bar.style.cssText = 'display:none;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-top:0.5rem;padding:0.5rem 0.85rem;border-radius:10px;background:rgba(15,23,42,0.82);border:1px solid rgba(245,158,11,0.38);font-size:0.84rem;color:#fde68a;';
+            bar.style.cssText = 'display:none;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-top:0.5rem;padding:0.5rem 0.85rem;border-radius:10px;background:rgba(31,27,46,0.92);border:1px solid rgba(230,168,76,0.4);font-size:0.84rem;color:#f6efe2;';
             const textSpan = el('span', '', '');
             textSpan.id = 'aq-saved-pos-text';
             const resetBtn = el('button', 'btn-ghost', '↺ Start from 0:00');
             resetBtn.id = 'aq-btn-restart-zero';
             resetBtn.type = 'button';
             resetBtn.style.cssText = 'padding:0.25rem 0.65rem;font-size:0.78rem;min-height:36px;';
-            resetBtn.addEventListener('click', () => {
+            resetBtn.addEventListener('click', async () => {
                 if (window.ytPlayer && typeof window.ytPlayer.seekTo === 'function') {
                     window.ytPlayer.seekTo(0, true);
                 }
-                if (currentEpisodeId) localStorage.setItem(storageKey(currentEpisodeId), '0');
-                lastKnownPos = 0;
+                if (currentEpisodeId) {
+                    try { localStorage.setItem(storageKey(currentEpisodeId), '0'); } catch (_) {}
+                    try {
+                        await fetch('/api/student/episodes/' + currentEpisodeId + '/reset-position', {
+                            method: 'POST', headers: authHeaders()
+                        });
+                    } catch (_) { /* offline fallback already updated local state */ }
+                }
                 showBadge('Started from 0:00', false);
             });
             bar.appendChild(textSpan);
@@ -80,26 +85,10 @@
                 try {
                     window.ytPlayer.seekTo(targetSec, true);
                     clearInterval(seekTimer);
-                } catch (_) { /* player still initializing */ }
+                } catch (_) { /* initializing */ }
             }
             if (tries >= 25) clearInterval(seekTimer);
         }, 350);
-    }
-
-    function captureCurrentPosition(reason) {
-        if (!currentEpisodeId) return;
-        let pos = 0;
-        if (window.ytPlayer && typeof window.ytPlayer.getCurrentTime === 'function') {
-            try { pos = Math.floor(Number(window.ytPlayer.getCurrentTime() || 0)); } catch (_) { pos = 0; }
-        }
-        if (pos > 0) {
-            lastKnownPos = pos;
-            try { localStorage.setItem(storageKey(currentEpisodeId), String(pos)); } catch (_) {}
-            showBadge('💾 Saved at ' + fmtMMSS(pos), true);
-            if (reason === 'pause' && window.TeenUx && typeof window.TeenUx.showMiniToast === 'function') {
-                window.TeenUx.showMiniToast('Progress saved at ' + fmtMMSS(pos) + ' — pick up right here anytime!');
-            }
-        }
     }
 
     async function onEpisodeOpened(episodeId) {
@@ -125,7 +114,6 @@
         }
 
         if (savedSec >= 5) {
-            lastKnownPos = savedSec;
             showBadge('📍 Resuming from ' + fmtMMSS(savedSec), true);
             autoSeekWhenReady(savedSec);
         }
@@ -137,23 +125,29 @@
             if (e.detail && e.detail.episodeId) onEpisodeOpened(e.detail.episodeId);
         });
 
-        // Detect pause via watch-status-label updates (works with both student & beta views)
-        const watchLabel = document.getElementById('watch-status-label');
-        if (watchLabel) {
-            new MutationObserver(() => {
-                const txt = String(watchLabel.textContent || '');
-                if (txt.indexOf('Paused') !== -1) {
-                    captureCurrentPosition('pause');
+        // Show "Saved at MM:SS" ONLY after a server heartbeat succeeds
+        window.addEventListener('aq:watch-heartbeat-ok', (e) => {
+            const d = e.detail || {};
+            if (!d.episodeId) return;
+            currentEpisodeId = d.episodeId;
+            const pos = Math.floor(Number(d.positionSeconds || 0));
+            if (pos > 0) {
+                try { localStorage.setItem(storageKey(d.episodeId), String(pos)); } catch (_) {}
+                if (!d.playing) {
+                    showBadge('💾 Saved at ' + fmtMMSS(pos), true);
                 }
-            }).observe(watchLabel, { childList: true, characterData: true, subtree: true });
-        }
-
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) captureCurrentPosition('leave');
+            }
         });
-        window.addEventListener('pagehide', () => captureCurrentPosition('leave'));
+
+        window.addEventListener('aq:player-paused', (e) => {
+            const d = e.detail || {};
+            const pos = Math.floor(Number(d.positionSeconds || 0));
+            if (pos > 0 && window.TeenUx && typeof window.TeenUx.showMiniToast === 'function') {
+                window.TeenUx.showMiniToast('Progress saved at ' + fmtMMSS(pos) + ' — pick up right here anytime!');
+            }
+        });
     }
 
-    window.StudentPlaybackPosition = { onEpisodeOpened, captureCurrentPosition, fmtMMSS };
+    window.StudentPlaybackPosition = { onEpisodeOpened, fmtMMSS };
     document.addEventListener('DOMContentLoaded', init);
 })();

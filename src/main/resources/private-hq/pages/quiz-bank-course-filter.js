@@ -37,7 +37,15 @@
         selectEl.dispatchEvent(new Event('change'));
     }
 
+    function showFilterError(msg) {
+        const err = document.getElementById('qbank-course-filter-error');
+        if (!err) return;
+        err.textContent = msg || '';
+        err.style.display = msg ? 'block' : 'none';
+    }
+
     async function loadEpisodesForCourse(courseId) {
+        showFilterError('');
         if (!courseId) {
             const all = [];
             episodesByCourse.forEach(list => list.forEach(e => all.push(e)));
@@ -48,12 +56,16 @@
         }
         try {
             const res = await fetch('/api/admin/courses/' + encodeURIComponent(courseId), { headers: authHeaders() });
-            if (!res.ok) return [];
+            if (!res.ok) {
+                showFilterError('Could not load episodes for selected course (HTTP ' + res.status + ').');
+                return [];
+            }
             const detail = await res.json();
             const eps = (detail.episodes || []).slice().sort((a, b) => (a.episodeNumber || 0) - (b.episodeNumber || 0));
             episodesByCourse.set(String(courseId), eps);
             return eps;
         } catch (_) {
+            showFilterError('Network error loading episodes for selected course.');
             return [];
         }
     }
@@ -103,7 +115,10 @@
         if (!sel) return;
         try {
             const res = await fetch('/api/admin/courses', { headers: authHeaders() });
-            if (!res.ok) return;
+            if (!res.ok) {
+                showFilterError('Could not load courses list (HTTP ' + res.status + ').');
+                return;
+            }
             coursesCache = await res.json();
             sel.textContent = '';
             coursesCache.forEach(c => {
@@ -115,7 +130,9 @@
                 sel.value = String(coursesCache[0].id);
                 await applyCourseFilter(sel.value);
             }
-        } catch (_) { /* ignore */ }
+        } catch (_) {
+            showFilterError('Network error loading courses.');
+        }
     }
 
     function init() {
@@ -141,6 +158,11 @@
 
         bar.appendChild(left);
         bar.appendChild(sel);
+        const err = el('div', '', '');
+        err.id = 'qbank-course-filter-error';
+        err.setAttribute('role', 'alert');
+        err.style.cssText = 'display:none;width:100%;padding:0.5rem 0.75rem;border-radius:8px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fecaca;font-size:0.82rem;';
+        bar.appendChild(err);
         qbPanel.insertBefore(bar, qbPanel.firstChild);
 
         window.addEventListener('admin:tab-changed', (e) => {
