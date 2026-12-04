@@ -1,0 +1,152 @@
+/* Phase D3 — Video Theater Card, One-Question-At-A-Time Quiz Flow, Progress Stars & Reflection Word Counter */
+
+/* Rounded Video Theater Card with soft glow */
+#player-wrapper.player-wrapper {
+    border-radius: var(--sj-radius-lg, 20px);
+    overflow: hidden;
+    border: 1px solid rgba(45, 212, 191, 0.34);
+    box-shadow: 0 20px 44px rgba(4, 8, 28, 0.62), 0 0 32px rgba(45, 212, 191, 0.14);
+    background: #070b1e;
+}
+
+/* One-question-at-a-time presentation (data & inputs unchanged) */
+.sj-q-hidden {
+    display: none !important;
+}
+
+.sj-q-active {
+    animation: sj-q-in var(--sj-motion-med, 220ms) var(--sj-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes sj-q-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Progress Stars Bar */
+.sj-quiz-progress-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 0.9rem;
+    margin-bottom: 1rem;
+    border-radius: var(--sj-radius-md, 16px);
+    background: rgba(11, 17, 48, 0.65);
+    border: 1px solid var(--sj-surface-border);
+}
+
+.sj-quiz-progress-label {
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: var(--sj-star-white);
+}
+
+.sj-quiz-stars {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.sj-q-star {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    border-radius: 50%;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--sj-star-muted);
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: transform var(--sj-motion-fast) var(--sj-ease-out), opacity var(--sj-motion-fast) ease;
+}
+
+.sj-q-star.answered {
+    background: rgba(52, 211, 153, 0.25);
+    border-color: var(--sj-emerald);
+    color: var(--sj-emerald);
+}
+
+.sj-q-star.current {
+    background: var(--sj-horizon-amber);
+    border-color: var(--sj-warm-peach);
+    color: #0b1130;
+    transform: scale(1.12);
+}
+
+/* Large answer buttons with satisfying press animation */
+.option-pill {
+    min-height: 48px;
+    border-radius: 14px !important;
+    transition: transform var(--sj-motion-fast) var(--sj-ease-out), opacity var(--sj-motion-fast) ease;
+}
+.option-pill:active {
+    transform: scale(0.985);
+}
+
+/* Sticky bottom action bar */
+.quiz-submit-sticky-bar {
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 0.9rem;
+    margin-top: 1rem;
+    border-radius: var(--sj-radius-md, 16px);
+    background: rgba(11, 17, 48, 0.92);
+    border: 1px solid var(--sj-surface-border-glow);
+    backdrop-filter: blur(10px);
+}
+
+.sj-quiz-nav-group {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* Live Written Reflection Word Counter */
+.sj-word-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    background: rgba(245, 158, 11, 0.14);
+    color: #fde68a;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+}
+.sj-word-counter.met {
+    background: rgba(52, 211, 153, 0.16);
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.55);
+}
+
+/* Encouraging fail-screen tip box */
+.sj-fail-tip {
+    margin: 0.75rem 0;
+    padding: 0.7rem 0.9rem;
+    border-radius: 12px;
+    background: rgba(45, 212, 191, 0.1);
+    border: 1px solid rgba(45, 212, 191, 0.32);
+    color: #cbd5e1;
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sj-q-active { animation: none !important; }
+    .sj-q-star.current, .option-pill:active { transform: none !important; }
+}
