@@ -189,6 +189,6 @@ class Phase22FinalHardeningTest {
         String teenCss = Files.readString(Path.of("src/main/resources/static/teen-ux.css"));
         assertTrue(teenCss.contains("#0c1628") && teenCss.contains("#1f1b2e") && teenCss.contains("#f6efe2")
                 && teenCss.contains("#e6a84c") && teenCss.contains("#2eb872"));
-        assertTrue(teenCss.contains("max-height: 44dvh") && teenCss.contains("aspect-ratio: 4 / 5"));
+        assertTrue(teenCss.contains("max-height: 46dvh") && teenCss.contains("aspect-ratio: 4 / 5"));
     }
 }
