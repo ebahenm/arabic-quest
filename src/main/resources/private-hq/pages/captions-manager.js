@@ -266,35 +266,23 @@
         upOut.style.cssText = 'font-size:0.8rem;margin-bottom:0.75rem;';
         card.appendChild(upOut);
 
-        const tbl = el('table', 'admin-table');
-        const thead = el('thead');
-        const htr = el('tr');
+        const tbl = el('table', 'admin-table'); const thead = el('thead'); const htr = el('tr');
         ['Episode', 'Arabic Transcript', 'English Captions', 'Course'].forEach((h) => htr.appendChild(el('th', '', h)));
         thead.appendChild(htr);
-        const tbody = el('tbody');
-        tbody.id = 'captions-status-body';
-        tbl.append(thead, tbody);
-        card.appendChild(tbl);
+        const tbody = el('tbody'); tbody.id = 'captions-status-body';
+        tbl.append(thead, tbody); card.appendChild(tbl);
 
-        card.appendChild(el('h4', '', 'Translation Job Status'));
-        const jobsList = el('div');
-        jobsList.id = 'captions-jobs-list';
-        jobsList.style.cssText = 'font-size:0.82rem;margin-bottom:0.75rem;';
-        card.appendChild(jobsList);
+        const jobsList = el('div'); jobsList.id = 'captions-jobs-list'; jobsList.style.cssText = 'font-size:0.82rem;margin-bottom:0.75rem;';
+        card.append(el('h4', '', 'Translation Job Status'), jobsList, el('h4', '', 'Translation Glossary'));
 
-        card.appendChild(el('h4', '', 'Translation Glossary'));
-        const gRow = el('div');
-        gRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;';
+        const gRow = el('div'); gRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;';
         const arIn = el('input', 'text-input'); arIn.id = 'captions-glossary-ar'; arIn.placeholder = 'Arabic term';
         const enIn = el('input', 'text-input'); enIn.id = 'captions-glossary-en'; enIn.placeholder = 'Preferred English';
         const gBtn = el('button', 'btn-ghost', 'Add / Update Term'); gBtn.type = 'button'; gBtn.addEventListener('click', saveGlossaryEntry);
         gRow.append(arIn, enIn, gBtn);
         const gList = el('div'); gList.id = 'captions-glossary-list'; gList.style.cssText = 'font-size:0.82rem;margin-bottom:0.75rem;';
-        card.append(gRow, gList);
-
-        card.appendChild(el('h4', '', 'Student Caption Requests'));
         const reqList = el('div'); reqList.id = 'captions-requests-list'; reqList.style.fontSize = '0.82rem';
-        card.appendChild(reqList);
+        card.append(gRow, gList, el('h4', '', 'Student Caption Requests'), reqList);
 
         panel.appendChild(card);
         window.addEventListener('admin:tab-changed', (e) => { if (e.detail && e.detail.tabId === 'course') refreshAll(); });
