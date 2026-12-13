@@ -69,3 +69,13 @@ Test on a Samsung Android phone (Samsung Internet / Chrome) and an iPhone (Safar
 - [ ] **Episode Theater & 1-by-1 Quiz**: Confirm rounded video theater frame, `"Saved at MM:SS"` / `"Resuming from MM:SS"` + `"Start from 0:00"` reset, one-question-at-a-time quiz with clickable progress stars and sticky Previous/Next/Submit bar, and live `"N / 40 words"` counter turning green at 40 words.
 - [ ] **Admin Polish on Phone**: Toggle **Light / Dark Mode** in Admin header, reload, confirm theme persists; verify Home daily greeting + sparkline and clean stacking at `360px`.
 - [ ] **Reduced Motion & Data Saver**: Turn on OS **Reduce Motion** (or browser Data Saver) — confirm twinkling stars stop/hide immediately and animations respect `prefers-reduced-motion`.
+
+## 9. Student English Captions & Expand Mode
+At `360×800`, `390×844`, and `430×932`, open an unlocked episode with translated captions:
+- [ ] Confirm `EN Captions: Off` is shown under the player and the player has no native fullscreen button.
+- [ ] Turn captions on. Confirm only the current 10-minute window loads, the caption text stays within two high-contrast lines, and `Machine-translated` is visible.
+- [ ] Play across the 09:00 mark. Confirm the next window is fetched about one minute before the current window ends; pause and seek in both directions to confirm text follows the YouTube playback time.
+- [ ] Turn captions off and reload. Confirm Off/On preference persists and no caption window is fetched while Off.
+- [ ] With an episode that has no English captions, confirm `Request English captions` appears. Tap it once and confirm it records a request without starting translation or changing watch progress.
+- [ ] Enter `Expand`. Confirm the player and caption bar fill the available screen, the bar remains visible, and `Close` exits the mode; press Escape on desktop to close it.
+- [ ] While expanded and playing, rotate portrait ↔ landscape. Confirm no page overflow, the player resizes, and the caption bar remains visible and easy to close.
