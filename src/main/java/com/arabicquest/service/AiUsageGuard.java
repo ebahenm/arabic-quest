@@ -17,9 +17,25 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AiUsageGuard {
 
     public static final int DEFAULT_DAILY_CALL_CAP = 150;
+    public static final int DEFAULT_CAPTION_DAILY_CALL_CAP = 100;
     public static final long DEFAULT_CLAUDE_OUTPUT_TOKEN_CAP = 150_000L;
     public static final int DEFAULT_DEEPSEEK_DAILY_CALL_CAP = 150;
     public static final long DEFAULT_DEEPSEEK_OUTPUT_TOKEN_CAP = 250_000L;
+    private static final String CAPTION_PREFIX = "caption_";
+
+    public static final class CaptionBudgetScope implements AutoCloseable {
+        private final boolean previous;
+        private boolean recorded;
+        private CaptionBudgetScope(boolean previous) { this.previous = previous; }
+        public void markRecorded() { this.recorded = true; }
+        public boolean isRecorded() { return recorded; }
+        @Override public void close() {
+            if (previous) CAPTION_SCOPE.set(this);
+            else CAPTION_SCOPE.remove();
+        }
+    }
+
+    private static final ThreadLocal<CaptionBudgetScope> CAPTION_SCOPE = new ThreadLocal<>();
 
     public static class AiCostCapExceededException extends RuntimeException {
         public AiCostCapExceededException(String message) {
@@ -34,6 +50,9 @@ public class AiUsageGuard {
 
     @Value("${AI_DAILY_CALL_CAP:" + DEFAULT_DAILY_CALL_CAP + "}")
     private int dailyCallCap = DEFAULT_DAILY_CALL_CAP;
+
+    @Value("${CAPTION_DAILY_CALL_CAP:" + DEFAULT_CAPTION_DAILY_CALL_CAP + "}")
+    private int captionDailyCallCap = DEFAULT_CAPTION_DAILY_CALL_CAP;
 
     public AiUsageGuard(
             AiUsageDailyRepository usageRepository,
@@ -60,6 +79,52 @@ public class AiUsageGuard {
 
     public void setDailyCallCap(int dailyCallCap) {
         this.dailyCallCap = dailyCallCap;
+    }
+
+    public int getCaptionDailyCallCap() {
+        return captionDailyCallCap;
+    }
+
+    public void setCaptionDailyCallCap(int captionDailyCallCap) {
+        this.captionDailyCallCap = captionDailyCallCap;
+    }
+
+    public CaptionBudgetScope enterCaptionBudgetScope() {
+        CaptionBudgetScope prev = CAPTION_SCOPE.get();
+        CaptionBudgetScope next = new CaptionBudgetScope(prev != null);
+        CAPTION_SCOPE.set(next);
+        return next;
+    }
+
+    @Transactional(readOnly = true)
+    public int getCaptionCallsToday() {
+        return usageRepository.findByUsageDateOrderByProviderAsc(today()).stream()
+                .filter(r -> r.getProvider() != null && r.getProvider().startsWith(CAPTION_PREFIX))
+                .mapToInt(AiUsageDaily::getCalls).sum();
+    }
+
+    @Transactional(readOnly = true)
+    public void assertCanCallCaption(String provider) {
+        if (captionDailyCallCap <= 0) return;
+        int used = getCaptionCallsToday();
+        if (used >= captionDailyCallCap) {
+            throw new AiCostCapExceededException(
+                    "Daily caption translation call cap reached (" + used + "/" + captionDailyCallCap + " calls today).");
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public synchronized void recordCaptionCall(String provider, int inputTokens, int outputTokens) {
+        String key = CAPTION_PREFIX + normalizeProvider(provider);
+        LocalDate date = today();
+        AiUsageDaily row = usageRepository.findByUsageDateAndProvider(date, key)
+                .orElseGet(() -> new AiUsageDaily(date, key));
+        row.setCalls(row.getCalls() + 1);
+        row.setInputTokens(row.getInputTokens() + Math.max(0, inputTokens));
+        row.setOutputTokens(row.getOutputTokens() + Math.max(0, outputTokens));
+        usageRepository.save(row);
+        CaptionBudgetScope scope = CAPTION_SCOPE.get();
+        if (scope != null) scope.markRecorded();
     }
 
     public void setProviderCallCap(String provider, Integer cap) {
@@ -92,9 +157,15 @@ public class AiUsageGuard {
 
     @Transactional(readOnly = true)
     public void assertCanCall(String provider) {
+        if (CAPTION_SCOPE.get() != null) {
+            assertCanCallCaption(provider);
+            return;
+        }
         String key = normalizeProvider(provider);
         LocalDate date = today();
-        List<AiUsageDaily> rows = usageRepository.findByUsageDateOrderByProviderAsc(date);
+        List<AiUsageDaily> rows = usageRepository.findByUsageDateOrderByProviderAsc(date).stream()
+                .filter(r -> r.getProvider() == null || !r.getProvider().startsWith(CAPTION_PREFIX))
+                .toList();
         int totalCalls = rows.stream().mapToInt(AiUsageDaily::getCalls).sum();
         if (dailyCallCap > 0 && totalCalls >= dailyCallCap) {
             throw new AiCostCapExceededException(
@@ -118,6 +189,10 @@ public class AiUsageGuard {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public synchronized void recordCall(String provider, int inputTokens, int outputTokens) {
+        if (CAPTION_SCOPE.get() != null) {
+            recordCaptionCall(provider, inputTokens, outputTokens);
+            return;
+        }
         String key = normalizeProvider(provider);
         LocalDate date = today();
         AiUsageDaily row = usageRepository.findByUsageDateAndProvider(date, key)
@@ -131,7 +206,9 @@ public class AiUsageGuard {
     @Transactional(readOnly = true)
     public Map<String, Object> getDailyUsageSnapshot() {
         LocalDate date = today();
-        List<AiUsageDaily> rows = usageRepository.findByUsageDateOrderByProviderAsc(date);
+        List<AiUsageDaily> rows = usageRepository.findByUsageDateOrderByProviderAsc(date).stream()
+                .filter(r -> r.getProvider() == null || !r.getProvider().startsWith(CAPTION_PREFIX))
+                .toList();
         int totalCalls = 0;
         long totalInput = 0L, totalOutput = 0L;
         Map<String, Map<String, Object>> providers = new LinkedHashMap<>();
@@ -178,7 +255,9 @@ public class AiUsageGuard {
 
     private int getTotalCallsForDate(LocalDate date) {
         return usageRepository.findByUsageDateOrderByProviderAsc(date)
-                .stream().mapToInt(AiUsageDaily::getCalls).sum();
+                .stream()
+                .filter(r -> r.getProvider() == null || !r.getProvider().startsWith(CAPTION_PREFIX))
+                .mapToInt(AiUsageDaily::getCalls).sum();
     }
 
     private static String normalizeProvider(String provider) {
