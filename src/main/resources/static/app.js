@@ -888,6 +888,7 @@ function openEpisodeInternal(ep) {
     lastPlayerTime = 0;
 
     currentEpisode = ep;
+    if (window.StudentCaptions) window.StudentCaptions.setEpisode(ep.id);
     document.getElementById('current-episode-title').textContent = ep.title;
 
     if (ep.watchStatus) {
@@ -1048,6 +1049,9 @@ function buildPlayerFromPending() {
         enablejsapi: 1,
         playsinline: 1,
         rel: 0,
+        cc_lang_pref: 'en',
+        hl: 'en',
+        fs: 0,
         origin: window.location.origin
     };
     if (startSeconds > 0) {
@@ -1081,6 +1085,7 @@ function onPlayerReady() {
     ytReady = true;
     lastPlayerTime = getSafeCurrentTime();
     applyCaptionsPreference();
+    if (window.StudentCaptions) window.StudentCaptions.setPlayer(ytPlayer);
 }
 
 function applyCaptionsPreference() {
@@ -1097,6 +1102,9 @@ function applyCaptionsPreference() {
 
 function onPlayerStateChange(event) {
     if (!window.YT || !window.YT.PlayerState) return;
+    if (window.StudentCaptions) {
+        window.StudentCaptions.setPlaying(event.data === YT.PlayerState.PLAYING);
+    }
 
     if (event.data === YT.PlayerState.PLAYING) {
         isPlayerCurrentlyPlaying = true;
