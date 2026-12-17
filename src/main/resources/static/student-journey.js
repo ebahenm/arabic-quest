@@ -13,26 +13,16 @@
     }
 
     function authHeaders() {
-        const t = localStorage.getItem('aq_student_token');
-        return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+        return apiHeaders(true);
     }
 
     function formatTime(sec) {
         const s = Math.max(0, Number(sec || 0));
-        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
 
-    function openEpisodeTarget(courseId, episodeId, resumeSeconds) {
-        if (resumeSeconds && resumeSeconds > 0) {
-            window.__aqPendingResumeSeconds = resumeSeconds;
-        }
-        const go = () => {
-            if (typeof window.openCourseWorkspace === 'function' && courseId) {
-                window.openCourseWorkspace(courseId, episodeId);
-            } else if (typeof window.selectEpisode === 'function' && episodeId) {
-                window.selectEpisode(episodeId);
-            }
-        };
+    function openEpisodeTarget(courseId, episodeId) {
+        const go = () => window.openCourseSyllabus(courseId, episodeId);
         if (window.TurathtonaMotion && typeof window.TurathtonaMotion.runViewTransition === 'function') {
             window.TurathtonaMotion.runViewTransition(go);
         } else {
@@ -135,19 +125,21 @@
             const ce = journeyData.continueEpisode;
             const cCard = el('div');
             cCard.style.cssText = 'background:linear-gradient(135deg,rgba(16,185,129,0.16),rgba(15,23,42,0.9));border:1px solid rgba(16,185,129,0.45);border-radius:14px;padding:1rem 1.15rem;display:flex;flex-direction:column;justify-content:space-between;gap:0.6rem;';
-            const k = el('div', '', 'CONTINUE LEARNING');
+            const k = el('button', 'continue-link', 'CONTINUE LEARNING');
+            k.type = 'button';
+            k.addEventListener('click', () => openEpisodeTarget(ce.courseId, ce.episodeId));
             k.style.cssText = 'font-size:0.72rem;font-weight:800;letter-spacing:0.06em;color:#6ee7b7;';
             cCard.appendChild(k);
             cCard.appendChild(el('strong', '', 'Continue Episode ' + ce.episodeNumber + ': ' + ce.title));
             const sub = el('div', '', ce.resumeSeconds > 0
-                ? 'Resume at ' + formatTime(ce.resumeSeconds) + (ce.courseTitle ? ' • ' + ce.courseTitle : '')
+                ? 'Saved at ' + formatTime(ce.resumeSeconds) + (ce.courseTitle ? ' • ' + ce.courseTitle : '')
                 : (ce.courseTitle || 'Ready to watch'));
             sub.style.cssText = 'font-size:0.82rem;color:var(--text-muted);';
             cCard.appendChild(sub);
             const goBtn = el('button', 'btn-primary', ce.resumeSeconds > 0 ? '▶ Resume Episode' : '▶ Start Episode');
             goBtn.type = 'button';
             goBtn.style.minHeight = '44px';
-            goBtn.addEventListener('click', () => openEpisodeTarget(ce.courseId, ce.episodeId, ce.resumeSeconds));
+            goBtn.addEventListener('click', () => openEpisodeTarget(ce.courseId, ce.episodeId));
             cCard.appendChild(goBtn);
             topRow.appendChild(cCard);
         }

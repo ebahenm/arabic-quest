@@ -291,7 +291,7 @@
         if (state.enabled) updateTimer();
     }
 
-    window.StudentCaptions = { setEpisode: setEpisode, setPlayer: setPlayer, setPlaying: setPlaying };
+    window.StudentCaptions = { setEpisode, setPlayer, setPlaying, syncPlayback };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
     else mount();
 })();

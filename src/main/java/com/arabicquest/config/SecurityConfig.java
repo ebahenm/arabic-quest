@@ -181,6 +181,8 @@ public class SecurityConfig {
                     "/beta/",
                     "/style.css",
                     "/student-captions.css",
+                    "/loading-ui.js", "/loading-ui.css",
+                    "/data/playback-api.js",
                     "/mobile.css",
                     "/app.js",
                     "/student-captions.js",

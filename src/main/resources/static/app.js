@@ -375,7 +375,7 @@ function renderCourseCatalog() {
     });
 }
 
-async function openCourseSyllabus(courseId) {
+async function openCourseSyllabus(courseId, episodeId) {
     try {
         const res = await fetch(`/api/student/courses/${courseId}` + betaQuerySuffix('?'), {
             credentials: 'same-origin',
@@ -395,6 +395,11 @@ async function openCourseSyllabus(courseId) {
         }
         syncSyllabusFavFilterButton();
         applyCourseSidebarSummary(currentCourse);
+        if (episodeId != null) {
+            const target = episodes.find(ep => String(ep.id) === String(episodeId));
+            if (target && !target.locked) return openEpisodeFromSyllabus(target);
+            alert('This episode is no longer available. Choose another episode.');
+        }
         renderCourseSyllabus();
         renderEpisodeList();
         setActivePortalView('SYLLABUS');
@@ -907,6 +912,7 @@ function openEpisodeInternal(ep) {
 
     const cleanVid = extractYouTubeId(ep.youtubeVideoId);
     const resumeSec = (ep.watchStatus && ep.watchStatus.lastPositionSeconds > 0) ? ep.watchStatus.lastPositionSeconds : 0;
+    window.StudentPlaybackPosition?.onEpisodeOpened(ep.id, resumeSec);
     mountYouTubePlayer(cleanVid, resumeSec, false);
 
     fetchVocabGuide(ep.id);
@@ -1068,7 +1074,11 @@ function buildPlayerFromPending() {
             videoId: videoId,
             playerVars: playerVars,
             events: {
-                onReady: onPlayerReady,
+                onReady: event => {
+                    if (event.target !== ytPlayer) return;
+                    onPlayerReady();
+                    window.StudentPlaybackPosition?.ready(ytPlayer, startSeconds);
+                },
                 onStateChange: onPlayerStateChange,
                 onError: (e) => {
                     if (window.WatchResilience) window.WatchResilience.handlePlayerError(e && e.data);
