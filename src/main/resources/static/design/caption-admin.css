@@ -1,0 +1,46 @@
+/* Keep course selection, translation, file actions and episode status in separate rows. */
+#captions-manager-card, #captions-manager-card .card-header-bar,
+div:has(> #admin-course-status-badge) { min-width: 0; flex-wrap: wrap; }
+div:has(> #admin-course-status-badge) > div:first-child {
+    flex: 1 0 100% !important;
+    min-width: 0 !important;
+}
+#admin-course-select, #captions-course-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+}
+#captions-manager-card .caption-tools,
+#captions-manager-card .caption-upload {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: .85rem !important;
+    background: var(--bg-subtle);
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+#captions-course-select { grid-column: 1 / -1; }
+#captions-file-input { min-width: 0; width: 100%; }
+.caption-scroll { overflow-x: auto; max-width: 100%; margin-bottom: 1rem; }
+.caption-scroll table { width: 100%; min-width: 760px; border-collapse: collapse; }
+.caption-scroll :is(th, td) {
+    padding: .85rem 1rem;
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+.caption-scroll th { white-space: nowrap; background: var(--bg-subtle); }
+@media (max-width: 800px) {
+    #captions-manager-card :is(.caption-tools, .caption-upload) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .caption-scroll table { display: table !important; }
+    .caption-scroll thead { display: table-header-group !important; }
+    .caption-scroll tbody { display: table-row-group !important; }
+    .caption-scroll tr { display: table-row !important; }
+    .caption-scroll :is(th, td) { display: table-cell !important; }
+    .caption-scroll td::before { display: none !important; }
+}

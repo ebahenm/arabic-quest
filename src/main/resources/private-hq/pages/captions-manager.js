@@ -11,12 +11,7 @@
         return n;
     }
 
-    function headers(isJson) {
-        const t = localStorage.getItem('aq_admin_token');
-        const h = t ? { 'Authorization': 'Bearer ' + t } : {};
-        if (isJson) h['Content-Type'] = 'application/json';
-        return h;
-    }
+    const request = (url, options) => window.CaptionApi.send(url, options, setBanner);
 
     function setBanner(msg, isError) {
         const box = document.getElementById('captions-mgr-status');
@@ -32,13 +27,14 @@
         const sel = document.getElementById('captions-course-select');
         if (!sel) return;
         try {
-            const res = await fetch('/api/admin/courses', { headers: headers(false) });
+            const res = await request('/api/admin/courses');
+            if (!res) return;
             if (!res.ok) { setBanner('Failed to load courses (HTTP ' + res.status + ')', true); return; }
             const courses = await res.json();
             const prev = state.courseId;
             sel.textContent = '';
             courses.forEach((c) => {
-                const o = el('option', '', c.title + ' (' + (c.episodeCount || 0) + ' ep)');
+                const o = el('option', '', c.title + ' (' + (c.activeEpisodeCount ?? c.episodes?.length ?? '—') + ' ep)');
                 o.value = String(c.id);
                 sel.appendChild(o);
             });
@@ -65,7 +61,8 @@
         const params = new URLSearchParams();
         if (state.courseId) params.set('courseId', state.courseId);
         params.set('missingOnly', String(state.missingOnly));
-        const res = await fetch('/api/admin/captions/status?' + params.toString(), { headers: headers(false) });
+        const res = await request('/api/admin/captions/status?' + params.toString());
+        if (!res) return;
         if (!res.ok) { setBanner('Could not load caption status (HTTP ' + res.status + ')', true); return; }
         const data = await res.json();
         if (usageEl && data.captionUsage) {
@@ -109,7 +106,8 @@
         files.forEach((f) => fd.append('files', f));
         if (state.courseId) fd.append('playlistId', state.courseId);
         fd.append('confirmSave', String(!!confirmSave));
-        const res = await fetch('/api/admin/captions/upload-multipart', { method: 'POST', headers: headers(false), body: fd });
+        const res = await request('/api/admin/captions/upload-multipart', { method: 'POST', body: fd });
+        if (!res) return;
         const body = await res.json().catch(() => ({}));
         if (!res.ok) { setBanner(body.message || ('Upload failed (HTTP ' + res.status + ')'), true); return; }
         if (confirmBtn) confirmBtn.disabled = !body.matchedCount || !!confirmSave;
@@ -128,9 +126,10 @@
         if (!state.courseId) { setBanner('Select a course first.', true); return; }
         const limitInput = document.getElementById('captions-translate-limit');
         const limit = Math.max(1, Math.min(20, parseInt((limitInput && limitInput.value) || '5', 10) || 5));
-        const res = await fetch('/api/admin/captions/courses/' + state.courseId + '/translate-next', {
-            method: 'POST', headers: headers(true), body: JSON.stringify({ limit: limit })
+        const res = await request('/api/admin/captions/courses/' + state.courseId + '/translate-next', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: limit })
         });
+        if (!res) return;
         const body = await res.json().catch(() => ({}));
         if (!res.ok) { setBanner(body.message || ('Queue failed (HTTP ' + res.status + ')'), true); return; }
         setBanner('Queued ' + (body.queuedCount || 0) + ' episode(s) for Gemini translation.', false);
@@ -140,8 +139,8 @@
     async function loadJobs() {
         const list = document.getElementById('captions-jobs-list');
         if (!list) return;
-        const res = await fetch('/api/admin/captions/jobs', { headers: headers(false) });
-        if (!res.ok) return;
+        const res = await request('/api/admin/captions/jobs');
+        if (!res?.ok) return;
         const jobs = await res.json();
         list.textContent = '';
         if (!jobs.length) { list.appendChild(el('div', '', 'No caption translation jobs yet.')); return; }
@@ -154,8 +153,8 @@
     async function loadGlossary() {
         const box = document.getElementById('captions-glossary-list');
         if (!box) return;
-        const res = await fetch('/api/admin/captions/glossary', { headers: headers(false) });
-        if (!res.ok) return;
+        const res = await request('/api/admin/captions/glossary');
+        if (!res?.ok) return;
         const items = await res.json();
         box.textContent = '';
         if (!items.length) { box.appendChild(el('div', '', 'No glossary entries yet.')); return; }
@@ -166,7 +165,7 @@
             const del = el('button', 'btn-ghost', 'Remove');
             del.type = 'button';
             del.addEventListener('click', async () => {
-                await fetch('/api/admin/captions/glossary/' + g.id, { method: 'DELETE', headers: headers(false) });
+                if (!await request('/api/admin/captions/glossary/' + g.id, { method: 'DELETE' })) return;
                 await loadGlossary();
             });
             row.appendChild(del);
@@ -178,9 +177,10 @@
         const ar = document.getElementById('captions-glossary-ar');
         const en = document.getElementById('captions-glossary-en');
         if (!ar || !en || !ar.value.trim() || !en.value.trim()) { setBanner('Enter both Arabic term and preferred English.', true); return; }
-        const res = await fetch('/api/admin/captions/glossary', {
-            method: 'POST', headers: headers(true), body: JSON.stringify({ arabicTerm: ar.value.trim(), preferredEnglish: en.value.trim() })
+        const res = await request('/api/admin/captions/glossary', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arabicTerm: ar.value.trim(), preferredEnglish: en.value.trim() })
         });
+        if (!res) return;
         if (!res.ok) { setBanner('Could not save glossary entry (HTTP ' + res.status + ')', true); return; }
         ar.value = ''; en.value = '';
         setBanner('Saved glossary entry.', false);
@@ -190,8 +190,8 @@
     async function loadRequests() {
         const box = document.getElementById('captions-requests-list');
         if (!box) return;
-        const res = await fetch('/api/admin/captions/requests', { headers: headers(false) });
-        if (!res.ok) return;
+        const res = await request('/api/admin/captions/requests');
+        if (!res?.ok) return;
         const rows = await res.json();
         box.textContent = '';
         if (!rows.length) { box.appendChild(el('div', '', 'No student caption requests yet.')); return; }
@@ -225,7 +225,7 @@
         banner.style.cssText = 'display:none;margin-bottom:0.75rem;padding:0.55rem 0.8rem;border-radius:8px;border:1px solid;font-size:0.84rem;';
         card.appendChild(banner);
 
-        const controls = el('div');
+        const controls = el('div', 'caption-tools');
         controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;margin-bottom:0.75rem;';
         const courseSel = el('select', 'select-input');
         courseSel.id = 'captions-course-select';
@@ -248,7 +248,7 @@
         controls.append(courseSel, missLbl, limitIn, qBtn);
         card.appendChild(controls);
 
-        const upRow = el('div');
+        const upRow = el('div', 'caption-upload');
         upRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.75rem;';
         const fileIn = el('input');
         fileIn.id = 'captions-file-input';
@@ -270,7 +270,10 @@
         ['Episode', 'Arabic Transcript', 'English Captions', 'Course'].forEach((h) => htr.appendChild(el('th', '', h)));
         thead.appendChild(htr);
         const tbody = el('tbody'); tbody.id = 'captions-status-body';
-        tbl.append(thead, tbody); card.appendChild(tbl);
+        tbl.append(thead, tbody);
+        const scroll = el('div', 'caption-scroll');
+        scroll.appendChild(tbl);
+        card.appendChild(scroll);
 
         const jobsList = el('div'); jobsList.id = 'captions-jobs-list'; jobsList.style.cssText = 'font-size:0.82rem;margin-bottom:0.75rem;';
         card.append(el('h4', '', 'Translation Job Status'), jobsList, el('h4', '', 'Translation Glossary'));

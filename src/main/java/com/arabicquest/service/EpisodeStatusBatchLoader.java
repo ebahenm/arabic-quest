@@ -135,7 +135,8 @@ public class EpisodeStatusBatchLoader {
                 required,
                 unlocked,
                 cooldown,
-                watchStarted
+                watchStarted,
+                session.getLastPositionSeconds()
         );
     }
 

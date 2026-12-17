@@ -1,153 +1,89 @@
-// Displays saved video timestamp ("Saved at MM:SS" after heartbeat succeeds / "Resuming from MM:SS") below the YouTube player with auto-seek and server-backed "Start from 0:00" reset.
-(function () {
-    'use strict';
-
-    let currentEpisodeId = null;
-    let seekTimer = null;
-
-    function el(tag, cls, text) {
-        const n = document.createElement(tag);
-        if (cls) n.className = cls;
-        if (text !== undefined && text !== null) n.textContent = text;
-        return n;
+// Display the server's saved video position and seek the ready player for this episode.
+(() => {
+    let episodeId, player, saved, retry;
+    const wrapper = document.getElementById('player-wrapper');
+    const bar = document.createElement('div');
+    bar.id = 'aq-saved-position-bar';
+    bar.className = 'aq-saved-pos-bar';
+    const label = document.createElement('strong');
+    label.id = 'aq-saved-pos-text';
+    function button(id, action) {
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = 'btn-ghost';
+        node.id = id;
+        node.addEventListener('click', action);
+        return node;
     }
-
-    function fmtMMSS(sec) {
-        const s = Math.max(0, Math.floor(Number(sec || 0)));
-        const h = Math.floor(s / 3600);
-        const m = Math.floor((s % 3600) / 60);
-        const rem = s % 60;
-        if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(rem).padStart(2, '0');
-        return m + ':' + String(rem).padStart(2, '0');
-    }
-
-    function authHeaders() {
-        const t = localStorage.getItem('aq_student_token');
-        return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
-    }
-
-    function storageKey(epId) {
-        return 'aq_saved_pos_ep_' + String(epId);
-    }
-
-    function ensureBar() {
-        const playerWrap = document.getElementById('player-wrapper');
-        if (!playerWrap) return null;
-        let bar = document.getElementById('aq-saved-position-bar');
-        if (!bar) {
-            bar = el('div', 'aq-saved-pos-bar');
-            bar.id = 'aq-saved-position-bar';
-            bar.style.cssText = 'display:none;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;margin-top:0.5rem;padding:0.5rem 0.85rem;border-radius:10px;background:rgba(31,27,46,0.92);border:1px solid rgba(230,168,76,0.4);font-size:0.84rem;color:#f6efe2;';
-            const textSpan = el('span', '', '');
-            textSpan.id = 'aq-saved-pos-text';
-            const resetBtn = el('button', 'btn-ghost', '↺ Start from 0:00');
-            resetBtn.id = 'aq-btn-restart-zero';
-            resetBtn.type = 'button';
-            resetBtn.style.cssText = 'padding:0.25rem 0.65rem;font-size:0.78rem;min-height:36px;';
-            resetBtn.addEventListener('click', async () => {
-                if (window.ytPlayer && typeof window.ytPlayer.seekTo === 'function') {
-                    window.ytPlayer.seekTo(0, true);
-                }
-                if (currentEpisodeId) {
-                    try { localStorage.setItem(storageKey(currentEpisodeId), '0'); } catch (_) {}
-                    try {
-                        await fetch('/api/student/episodes/' + currentEpisodeId + '/reset-position', {
-                            method: 'POST', headers: authHeaders()
-                        });
-                    } catch (_) { /* offline fallback already updated local state */ }
-                }
-                showBadge('Started from 0:00', false);
-            });
-            bar.appendChild(textSpan);
-            bar.appendChild(resetBtn);
-            playerWrap.parentNode.insertBefore(bar, playerWrap.nextSibling);
+    const resume = button('aq-resume', () => seek(saved));
+    const reset = button('aq-btn-restart-zero', async () => {
+        const id = episodeId;
+        clearTimeout(retry);
+        try {
+            await window.PlaybackApi.reset(id);
+            if (id !== episodeId) return;
+            seek(0);
+            show(0);
+        } catch {
+            if (id === episodeId) label.textContent = 'Could not reset. Try again.';
         }
-        return bar;
+    });
+    reset.textContent = '↺ Start from 0:00';
+    bar.append(label, resume, reset);
+    wrapper.after(bar);
+    bar.hidden = true;
+
+    function fmtMMSS(seconds) {
+        const pad = value => String(value).padStart(2, '0');
+        return pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
     }
 
-    function showBadge(labelText, showReset) {
-        const bar = ensureBar();
-        if (!bar) return;
-        const txt = document.getElementById('aq-saved-pos-text');
-        const btn = document.getElementById('aq-btn-restart-zero');
-        if (txt) txt.textContent = labelText;
-        if (btn) btn.style.display = showReset ? 'inline-flex' : 'none';
-        bar.style.display = 'flex';
+    function show(seconds) {
+        saved = Math.max(0, Math.floor(seconds || 0));
+        bar.hidden = !saved;
+        label.textContent = 'Saved at ' + fmtMMSS(saved);
+        resume.textContent = 'Resume from ' + fmtMMSS(saved);
+        resume.disabled = reset.disabled = !player;
     }
 
-    function autoSeekWhenReady(targetSec) {
-        if (!targetSec || targetSec < 5) return;
-        clearInterval(seekTimer);
-        let tries = 0;
-        seekTimer = setInterval(() => {
-            tries++;
-            if (window.ytPlayer && typeof window.ytPlayer.seekTo === 'function') {
-                try {
-                    window.ytPlayer.seekTo(targetSec, true);
-                    clearInterval(seekTimer);
-                } catch (_) { /* initializing */ }
-            }
-            if (tries >= 25) clearInterval(seekTimer);
-        }, 350);
+    function seek(seconds) {
+        clearTimeout(retry);
+        player?.seekTo(seconds, true);
+        retry = setTimeout(() => window.StudentCaptions?.syncPlayback(), 450);
     }
 
-    async function onEpisodeOpened(episodeId) {
-        if (!episodeId) return;
-        currentEpisodeId = episodeId;
-        const bar = ensureBar();
-        if (bar) bar.style.display = 'none';
+    function onEpisodeOpened(id, seconds) {
+        clearTimeout(retry);
+        episodeId = id;
+        player = null;
+        show(seconds);
+    }
 
-        let savedSec = Number(window.__aqPendingResumeSeconds || 0);
-        window.__aqPendingResumeSeconds = 0;
-
-        if (!savedSec && localStorage.getItem('aq_student_token')) {
+    function ready(instance, seconds) {
+        player = instance;
+        show(seconds);
+        if (!saved) return;
+        const target = saved;
+        let attempts = 0;
+        function land() {
+            if (instance !== player || attempts++ >= 4) return;
             try {
-                const res = await fetch('/api/student/episodes/' + episodeId + '/watch-status', { headers: authHeaders() });
-                if (res.ok) {
-                    const st = await res.json();
-                    savedSec = Math.max(savedSec, Number(st.lastPositionSeconds || 0));
+                const time = player.getCurrentTime();
+                if (Math.abs(time - target) < 1 || (attempts > 1 && time > 1)) {
+                    window.StudentCaptions?.syncPlayback();
+                    return;
                 }
-            } catch (_) { /* ignore */ }
+                player.seekTo(target, true);
+                window.StudentCaptions?.syncPlayback();
+            } catch { /* The iframe can still be buffering. */ }
+            retry = setTimeout(land, 450);
         }
-        if (!savedSec) {
-            try { savedSec = Number(localStorage.getItem(storageKey(episodeId)) || 0); } catch (_) { savedSec = 0; }
-        }
-
-        if (savedSec >= 5) {
-            showBadge('📍 Resuming from ' + fmtMMSS(savedSec), true);
-            autoSeekWhenReady(savedSec);
-        }
+        land();
     }
 
-    function init() {
-        ensureBar();
-        window.addEventListener('aq:episode-selected', (e) => {
-            if (e.detail && e.detail.episodeId) onEpisodeOpened(e.detail.episodeId);
-        });
-
-        // Show "Saved at MM:SS" ONLY after a server heartbeat succeeds
-        window.addEventListener('aq:watch-heartbeat-ok', (e) => {
-            const d = e.detail || {};
-            if (!d.episodeId) return;
-            currentEpisodeId = d.episodeId;
-            const pos = Math.floor(Number(d.positionSeconds || 0));
-            if (pos > 0) {
-                try { localStorage.setItem(storageKey(d.episodeId), String(pos)); } catch (_) {}
-                if (!d.playing) {
-                    showBadge('💾 Saved at ' + fmtMMSS(pos), true);
-                }
-            }
-        });
-
-        window.addEventListener('aq:player-paused', (e) => {
-            const d = e.detail || {};
-            const pos = Math.floor(Number(d.positionSeconds || 0));
-            if (pos > 0 && window.TeenUx && typeof window.TeenUx.showMiniToast === 'function') {
-                window.TeenUx.showMiniToast('Progress saved at ' + fmtMMSS(pos) + ' — pick up right here anytime!');
-            }
-        });
-    }
-
-    window.StudentPlaybackPosition = { onEpisodeOpened, fmtMMSS };
-    document.addEventListener('DOMContentLoaded', init);
+    window.addEventListener('aq:watch-heartbeat-ok', ({ detail }) => {
+        if (detail.episodeId !== episodeId || detail.playing || !detail.positionSeconds) return;
+        show(detail.positionSeconds);
+    });
+    window.StudentPlaybackPosition = { onEpisodeOpened, ready, fmtMMSS };
 })();
