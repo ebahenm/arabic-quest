@@ -141,17 +141,8 @@
     }
 
     async function loadJobs() {
-        const list = document.getElementById('captions-jobs-list');
-        if (!list) return;
-        const res = await request('/api/admin/captions/jobs');
-        if (!res?.ok) return;
-        const jobs = await res.json();
-        list.textContent = '';
-        if (!jobs.length) { list.appendChild(el('div', '', 'No caption translation jobs yet.')); return; }
-        jobs.slice(0, 12).forEach((j) => {
-            const msg = 'Ep ' + j.episodeNumber + ' (' + j.status + ' • ' + (j.progress || 0) + '% • ' + (j.completedBatches || 0) + '/' + (j.totalBatches || 0) + ' batches • ' + (j.provider || 'GEMINI') + ')' + (j.sanitizedError ? ' — ' + j.sanitizedError : '');
-            list.appendChild(el('div', '', msg));
-        });
+        const jobs = await import('../components/caption-jobs.js');
+        return jobs.refresh(loadEpisodeStatus, setBanner);
     }
 
     async function loadGlossary() {
