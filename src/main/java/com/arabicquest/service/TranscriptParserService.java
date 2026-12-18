@@ -77,7 +77,7 @@ public class TranscriptParserService {
         String[] lines = rawContent.replace("\uFEFF", "").replace("\r\n", "\n").replace('\r', '\n').split("\n");
         List<Cue> cues = new ArrayList<>();
         int rawLineCount = 0, musicApplauseCount = 0, duplicateLineCount = 0, lastCueEndSeconds = 0;
-        String lastKeptLine = "", lastCueFullText = "";
+        RollingSubtitleCues rolling = new RollingSubtitleCues(cues);
 
         int i = 0;
         while (i < lines.length) {
@@ -104,31 +104,24 @@ public class TranscriptParserService {
             while (i < lines.length && !lines[i].trim().isEmpty()) {
                 String subLine = lines[i].trim();
                 if (TIMECODE_LINE.matcher(subLine).matches()) break;
-                rawLineCount++;
-                if (MUSIC_APPLAUSE.matcher(subLine).find()) musicApplauseCount++;
+                boolean music = MUSIC_APPLAUSE.matcher(subLine).find();
                 String cleaned = stripFormatting(subLine);
-                if (!cleaned.isEmpty()) {
-                    if (cleaned.equalsIgnoreCase(lastKeptLine)) {
-                        duplicateLineCount++;
-                    } else {
-                        cueCleanLines.add(cleaned);
-                        lastKeptLine = cleaned;
-                    }
+                if (music) {
+                    musicApplauseCount++;
+                    if (cleaned.isEmpty()) rawLineCount++;
+                }
+                if (!cleaned.isEmpty() && (cueCleanLines.isEmpty() || !cleaned.equalsIgnoreCase(cueCleanLines.getLast()))) {
+                    cueCleanLines.add(cleaned);
                 }
                 i++;
             }
-
-            if (!cueCleanLines.isEmpty()) {
-                String joinedCue = stripRollingOverlap(lastCueFullText, String.join(" ", cueCleanLines).replaceAll("\\s+", " ").trim());
-                if (!joinedCue.isEmpty()) {
-                    cues.add(new Cue(startSec, endSec, joinedCue));
-                    lastCueFullText = joinedCue;
-                } else {
-                    duplicateLineCount++;
-                }
-            }
+            if (!cueCleanLines.isEmpty()) rolling.add(startSec, endSec, cueCleanLines);
         }
+        rawLineCount += rolling.lineCount();
+        duplicateLineCount = rolling.repeatedLines();
+        if (!cues.isEmpty()) lastCueEndSeconds = Math.max(lastCueEndSeconds, cues.getLast().endSeconds());
         if (cues.isEmpty()) {
+            String lastCueFullText = "";
             Pattern bracketTime = Pattern.compile("^\\[(?:(\\d+):)?(\\d{1,2}):(\\d{2})]\\s*(.*)$");
             for (String rawLine : lines) {
                 String subLine = rawLine.trim();
@@ -258,7 +251,7 @@ public class TranscriptParserService {
         return noMusic.replace("&nbsp;", " ").replaceAll("\\s+", " ").trim();
     }
 
-    private static String stripRollingOverlap(String prev, String curr) {
+    static String stripRollingOverlap(String prev, String curr) {
         if (prev == null || prev.isEmpty()) return curr;
         if (curr.equalsIgnoreCase(prev)) return "";
         if (curr.startsWith(prev + " ")) return curr.substring(prev.length()).trim();

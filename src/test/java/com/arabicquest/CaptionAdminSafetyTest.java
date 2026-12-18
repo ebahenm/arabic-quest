@@ -91,6 +91,24 @@ class CaptionAdminSafetyTest {
     }
 
     @Test
+    void previewAndSaveRollingArabicTranscript() throws Exception {
+        String name = "capSafeOne1.ar.vtt";
+        try (var stream = getClass().getResourceAsStream("/" + name)) {
+            var file = new MockMultipartFile("files", name, "text/vtt", stream.readAllBytes());
+            for (boolean save : new boolean[]{false, true}) {
+                mvc.perform(multipart("/api/admin/transcripts/upload-multipart").file(file)
+                                .param("playlistId", course.getId().toString()).param("confirmSave", String.valueOf(save)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.files[0].qualityStatus").value("PASS"))
+                        .andExpect(jsonPath("$.files[0].cueCount").value(6))
+                        .andExpect(jsonPath("$.files[0].saved").value(save));
+                assertThat(transcripts.existsByEpisodeId(first.getId())).isEqualTo(save);
+                assertThat(captions.existsByEpisodeId(first.getId())).isFalse();
+            }
+        }
+    }
+
+    @Test
     void rejectArabicDuringPreviewAndSave() throws Exception {
         for (boolean save : new boolean[]{false, true}) {
             for (String suffix : new String[]{".AR.VTT", ".ar.srt", ".vtt"}) {

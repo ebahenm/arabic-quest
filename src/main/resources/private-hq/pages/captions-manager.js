@@ -88,10 +88,8 @@
             const tdEn = el('td', '', enText);
             tdEn.style.color = ep.hasCaptions ? '#6ee7b7' : '#fca5a5';
             if (ep.hasCaptions) {
-                const clear = el('button', 'btn-ghost', 'Clear');
-                clear.type = 'button';
+                const clear = button('Clear', () => clearEnglish(document.getElementById('captions-course-select'), ep), 'btn-ghost');
                 clear.style.cssText = 'margin-inline-start:.5rem;padding:.2rem .5rem;color:#fca5a5';
-                clear.addEventListener('click', () => clearEnglish(document.getElementById('captions-course-select'), ep));
                 tdEn.appendChild(clear);
             }
             tr.append(tdAr, tdEn, el('td', '', ep.courseTitle || ''));
@@ -99,38 +97,45 @@
         });
     }
 
-    async function handleUpload(confirmSave) {
-        const input = document.getElementById('captions-file-input');
+    function chooseFiles(arabic) {
+        const courseId = state.courseId;
+        if (!courseId) return setBanner('Select a course first.', true);
+        const input = el('input');
+        input.type = 'file'; input.multiple = true; input.accept = '.vtt,.srt';
+        input.onchange = () => handleUpload({ arabic, courseId, files: Array.from(input.files) }, false);
+        input.click();
+    }
+
+    async function handleUpload(batch, save) {
+        if (batch.courseId !== state.courseId) return;
         const out = document.getElementById('captions-upload-result');
-        const confirmBtn = document.getElementById('captions-confirm-upload-btn');
-        if (!input.files.length) { setBanner('Select one or more English .vtt or .srt files first.', true); return; }
-        const res = await window.CaptionApi.upload(Array.from(input.files), state.courseId, confirmSave, setBanner);
-        if (!res) return;
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) { setBanner(body.message || ('Upload failed (HTTP ' + res.status + ')'), true); return; }
-        if (confirmBtn) confirmBtn.disabled = !body.matchedCount || !!confirmSave;
-        const summary = confirmSave ? 'Saved ' + body.savedCount : 'Matched ' + body.matchedCount;
+        out.textContent = save ? 'Saving…' : 'Checking files…';
+        state.batch = batch;
+        const body = await window.CaptionApi.upload(batch, save, setBanner);
+        if (state.batch !== batch) return;
+        out.textContent = '';
+        if (!body) return;
+        const summary = save ? 'Saved ' + body.savedCount : 'Matched ' + body.matchedCount;
         setBanner(summary + ' file(s). Rejected ' + body.rejectedCount + '.', body.rejectedCount > 0);
-        if (out) {
-            out.textContent = '';
-            (body.files || []).forEach((f) => {
-                const line = f.fileName + ' -> ' + f.matchStatus + (f.episodeNumber ? (' (Ep ' + f.episodeNumber + ', ' + (f.cueCount || 0) + ' cues)') : '') + (f.reason ? ' — ' + f.reason : '');
-                out.appendChild(el('div', '', line));
-            });
+        for (const f of body.files) {
+            const detail = [f.fileName, f.episodeNumber && 'Ep ' + f.episodeNumber, f.matchStatus, f.qualityStatus, f.reason, ...(f.qualityReasons || [])];
+            out.appendChild(el('div', '', detail.filter(Boolean).join(' — ')));
         }
-        if (confirmSave) { await loadEpisodeStatus(); }
+        if (!save && body.matchedCount) {
+            const label = batch.arabic ? 'Confirm & Save Arabic Transcripts' : 'Confirm & Save Captions';
+            out.appendChild(button(label, () => handleUpload(batch, true)));
+        } else if (save) {
+            if (batch.arabic) window.TranscriptStatusCache?.invalidate();
+            await loadEpisodeStatus();
+        }
     }
 
     async function queueTranslation() {
         if (!state.courseId) { setBanner('Select a course first.', true); return; }
         const limitInput = document.getElementById('captions-translate-limit');
         const limit = Math.max(1, Math.min(20, parseInt((limitInput && limitInput.value) || '5', 10) || 5));
-        const res = await request('/api/admin/captions/courses/' + state.courseId + '/translate-next', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: limit })
-        });
-        if (!res) return;
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) { setBanner(body.message || ('Queue failed (HTTP ' + res.status + ')'), true); return; }
+        const body = await window.CaptionApi.queue(state.courseId, limit, setBanner);
+        if (!body) return;
         setBanner(body.message, body.queuedCount === 0);
         await Promise.all([loadJobs(), loadEpisodeStatus()]);
     }
@@ -199,6 +204,13 @@
         });
     }
 
+    function button(label, action, style = 'btn-primary') {
+        const btn = el('button', style, label);
+        btn.type = 'button';
+        btn.addEventListener('click', action);
+        return btn;
+    }
+
     function buildUi() {
         const panel = document.getElementById('tab-panel-course');
         if (!panel || document.getElementById('captions-manager-card')) return;
@@ -212,10 +224,7 @@
         usagePill.id = 'captions-usage-pill';
         usagePill.style.cssText = 'font-size:0.8rem;color:var(--text-muted);';
         titleWrap.appendChild(usagePill);
-        const refBtn = el('button', 'btn-ghost', '↻ Refresh');
-        refBtn.type = 'button';
-        refBtn.addEventListener('click', refreshAll);
-        head.append(titleWrap, refBtn);
+        head.append(titleWrap, button('↻ Refresh', refreshAll, 'btn-ghost'));
         card.appendChild(head);
 
         const banner = el('div');
@@ -223,50 +232,39 @@
         banner.style.cssText = 'display:none;margin-bottom:0.75rem;padding:0.55rem 0.8rem;border-radius:8px;border:1px solid;font-size:0.84rem;';
         card.appendChild(banner);
 
-        const controls = el('div', 'caption-tools');
-        controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;margin-bottom:0.75rem;';
+        const controls = el('div', 'caption-flow');
         const courseSel = el('select', 'select-input');
         courseSel.id = 'captions-course-select';
-        courseSel.addEventListener('change', () => { state.courseId = courseSel.value; loadEpisodeStatus(); });
+        courseSel.addEventListener('change', () => {
+            state.courseId = courseSel.value;
+            state.batch = null;
+            upOut.textContent = '';
+            setBanner('');
+            loadEpisodeStatus();
+        });
         const missLbl = el('label', '', '');
         missLbl.style.cssText = 'display:flex;align-items:center;gap:0.35rem;font-size:0.85rem;';
         const missChk = el('input');
         missChk.type = 'checkbox';
         missChk.checked = state.missingOnly;
         missChk.addEventListener('change', () => { state.missingOnly = missChk.checked; loadEpisodeStatus(); });
-        missLbl.appendChild(missChk);
-        missLbl.appendChild(document.createTextNode('Episodes missing transcript or captions only'));
+        missLbl.append(missChk, document.createTextNode('Show missing only'));
         const limitIn = el('input', 'text-input');
         limitIn.id = 'captions-translate-limit';
         limitIn.type = 'number'; limitIn.min = '1'; limitIn.max = '20'; limitIn.value = '5';
         limitIn.style.width = '70px';
-        const qBtn = el('button', 'btn-primary', 'Translate next N episodes');
-        qBtn.type = 'button';
-        qBtn.addEventListener('click', queueTranslation);
-        const clearCourse = el('button', 'btn-ghost', 'Clear Course English Captions');
-        clearCourse.type = 'button';
-        clearCourse.style.cssText = 'grid-column:1/-1;justify-self:start;color:#fca5a5';
-        clearCourse.addEventListener('click', () => clearEnglish(courseSel));
-        controls.append(courseSel, missLbl, limitIn, qBtn, clearCourse);
-        card.appendChild(controls);
-
-        const upRow = el('div', 'caption-upload');
-        upRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.75rem;';
-        const fileIn = el('input');
-        fileIn.id = 'captions-file-input';
-        fileIn.type = 'file'; fileIn.multiple = true; fileIn.accept = '.vtt,.srt';
-        const prevBtn = el('button', 'btn-ghost', 'Preview English .vtt/.srt');
-        prevBtn.type = 'button'; prevBtn.addEventListener('click', () => handleUpload(false));
-        const saveBtn = el('button', 'btn-primary', 'Confirm & Save Captions');
-        saveBtn.id = 'captions-confirm-upload-btn'; saveBtn.type = 'button'; saveBtn.disabled = true;
-        saveBtn.addEventListener('click', () => handleUpload(true));
-        upRow.append(fileIn, prevBtn, saveBtn);
-        card.appendChild(upRow);
-
+        limitIn.setAttribute('aria-label', 'Number of episodes to translate');
+        const actions = el('div', 'caption-actions');
+        actions.append(button('1. Upload Arabic .vtt/.srt', () => chooseFiles(true)), limitIn,
+            button('2. Translate next N episodes', queueTranslation),
+            button('Optional: Upload English .vtt/.srt (if already English)', () => chooseFiles(false), 'btn-ghost'));
         const upOut = el('div');
         upOut.id = 'captions-upload-result';
-        upOut.style.cssText = 'font-size:0.8rem;margin-bottom:0.75rem;';
-        card.appendChild(upOut);
+        upOut.setAttribute('aria-live', 'polite');
+        const filters = el('div', 'caption-actions');
+        filters.append(missLbl, button('Clear Course English Captions', () => clearEnglish(courseSel), 'btn-ghost'));
+        controls.append(courseSel, el('small', '', 'Upload and confirm Arabic transcripts, then translate them into English.'), actions, upOut, filters);
+        card.appendChild(controls);
 
         const tbl = el('table', 'admin-table'); const thead = el('thead'); const htr = el('tr');
         ['Episode', 'Arabic Transcript', 'English Captions', 'Course'].forEach((h) => htr.appendChild(el('th', '', h)));
