@@ -23,6 +23,7 @@ public class StudentJourneyService {
     );
 
     private final PlaylistRepository playlistRepo;
+    private final StudentCourseEnrollmentRepository enrollments;
     private final EpisodeRepository episodeRepo;
     private final QuizAttemptRepository attemptRepo;
     private final WatchSessionRepository watchRepo;
@@ -37,7 +38,8 @@ public class StudentJourneyService {
             QuizAttemptRepository attemptRepo, WatchSessionRepository watchRepo,
             StudentFavoriteEpisodeRepository favoriteRepo, StudentGoalProfileRepository goalRepo,
             StudentBadgeAwardRepository badgeRepo, StudentEpisodeNoteRepository noteRepo,
-            QuestionRepository questionRepo) {
+            QuestionRepository questionRepo, StudentCourseEnrollmentRepository enrollments) {
+        this.enrollments = enrollments;
         this.playlistRepo = playlistRepo;
         this.episodeRepo = episodeRepo;
         this.attemptRepo = attemptRepo;
@@ -52,13 +54,20 @@ public class StudentJourneyService {
     @Transactional
     public Map<String, Object> getJourney(User student) {
         Long studentId = student.getId();
-        List<Playlist> courses = playlistRepo.findAll().stream()
-                .filter(Playlist::isPublished)
+        Set<Long> visible = enrollments.visibleCourseIds(student.getUsername());
+        List<Playlist> courses = playlistRepo.findAllById(visible).stream()
                 .sorted(Comparator.comparing(Playlist::getId)).toList();
-        List<Episode> allActive = episodeRepo.findAllNonArchivedOrderByCourseAndSortOrderAsc();
-        Set<Long> passedIds = attemptRepo.findPassedEpisodeIdsByStudentId(studentId);
-        List<QuizAttempt> attempts = attemptRepo.findByStudentIdOrderByAttemptedAtDesc(studentId);
-        List<WatchSession> sessions = watchRepo.findByStudentIdWithEpisode(studentId);
+        List<Episode> allActive = episodeRepo.findAllNonArchivedOrderByCourseAndSortOrderAsc().stream()
+                .filter(ep -> ep.isEnabled() && ep.getPlaylist() != null && visible.contains(ep.getPlaylist().getId()))
+                .toList();
+        Set<Long> episodeIds = new HashSet<>();
+        allActive.forEach(ep -> episodeIds.add(ep.getId()));
+        List<QuizAttempt> attempts = attemptRepo.findByStudentIdOrderByAttemptedAtDesc(studentId).stream()
+                .filter(a -> episodeIds.contains(a.getEpisode().getId())).toList();
+        Set<Long> passedIds = new HashSet<>();
+        attempts.stream().filter(a -> Boolean.TRUE.equals(a.getPassed())).forEach(a -> passedIds.add(a.getEpisode().getId()));
+        List<WatchSession> sessions = watchRepo.findByStudentIdWithEpisode(studentId).stream()
+                .filter(ws -> episodeIds.contains(ws.getEpisode().getId())).toList();
         Set<Long> favoriteIds = favoriteRepo.findFavoriteEpisodeIdsByStudentId(studentId);
 
         // 1. Per-course progress rings
