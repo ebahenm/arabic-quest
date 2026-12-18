@@ -266,7 +266,9 @@
         scroll.appendChild(tbl);
         card.appendChild(scroll);
 
-        const jobsList = el('div'); jobsList.id = 'captions-jobs-list'; jobsList.style.cssText = 'font-size:0.82rem;margin-bottom:0.75rem;';
+        const jobsList = el('div');
+        jobsList.id = 'captions-jobs-list';
+        jobsList.setAttribute('aria-label', 'Current translation and recent jobs');
         card.append(el('h4', '', 'Translation Job Status'), jobsList, el('h4', '', 'Translation Glossary'));
 
         const gRow = el('div'); gRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.4rem;';

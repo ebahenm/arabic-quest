@@ -7,6 +7,9 @@ import com.arabicquest.model.EpisodeTranscript;
 import com.arabicquest.repository.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpServerErrorException;
 
@@ -52,24 +55,83 @@ class CaptionRetryTest {
         assertThat(delays).hasSize(3);
     }
 
-    @Test
-    void retriesThenSplitsAndReassemblesCuesWithOriginalTiming() throws Exception {
+    private final GeminiTextClient gemini = mock(GeminiTextClient.class);
+    private final DeepSeekClient paid = mock(DeepSeekClient.class);
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    private CaptionTranslationService translation(int count) {
         var episodes = mock(EpisodeRepository.class);
         var transcripts = mock(EpisodeTranscriptRepository.class);
         var captions = mock(EpisodeCaptionRepository.class);
         var glossary = mock(TranslationGlossaryRepository.class);
-        var gemini = mock(GeminiTextClient.class);
-        var mapper = new ObjectMapper();
         var parser = new TranscriptParserService(mapper);
         var service = new CaptionTranslationService(episodes, transcripts, captions, glossary, parser,
                 gemini, budget, mapper, retry);
         Episode ep = new Episode(null, 1, "History", "video", 120);
         when(episodes.findByIdWithPlaylist(1L)).thenReturn(Optional.of(ep));
-        var source = IntStream.range(0, 26).mapToObj(i -> new TranscriptParserService.Cue(i, i + 1, "درس " + i)).toList();
+        var source = IntStream.range(0, count).mapToObj(i -> new TranscriptParserService.Cue(i, i + 1, "درس " + i)).toList();
         var transcript = new EpisodeTranscript(ep, "UPLOAD", parser.toCuesJson(source), "", 52, "PASS", "{}");
         when(transcripts.findByEpisodeId(1L)).thenReturn(Optional.of(transcript));
         when(captions.save(any(EpisodeCaption.class))).thenAnswer(inv -> inv.getArgument(0));
         when(gemini.isConfigured()).thenReturn(true);
+        ReflectionTestUtils.setField(service, "deepSeekClient", paid);
+        return service;
+    }
+
+    private String translations(int count) throws Exception {
+        return mapper.writeValueAsString(Map.of("translations", Collections.nCopies(count, "Lesson")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {429, 503})
+    void overloadedGeminiSwitchesOnceAndTheNextJobStartsFresh(int status) throws Exception {
+        var service = translation(26);
+        service.setAllowPaidFallback(true);
+        when(paid.isConfigured()).thenReturn(true);
+        RuntimeException overload = status == 429
+                ? new com.arabicquest.config.TooManyRequestsException("Rate limited", 30)
+                : new GeminiTextClient.TransportFailure(503, "Unavailable");
+        when(gemini.callTextJson(anyString(), anyString())).thenThrow(overload)
+                .thenReturn(translations(25), translations(1));
+        when(paid.callChatJson(anyString(), anyString(), anyInt())).thenReturn(translations(25), translations(1));
+        assertThat(service.translateEpisodeFromTranscript(1L, null).getSource()).isEqualTo("DEEPSEEK");
+        assertThat(delays).containsExactly(1000L);
+        verify(gemini).callTextJson(anyString(), anyString());
+        verify(budget, times(2)).recordCaptionCall("deepseek", 0, 0);
+        assertThat(service.translateEpisodeFromTranscript(1L, null).getSource()).isEqualTo("GEMINI");
+        verify(paid, times(2)).callChatJson(anyString(), anyString(), anyInt());
+    }
+
+    @Test
+    void blankDeepSeekContentAndAnEmptyCueSplitWithoutReturningToGemini() throws Exception {
+        var service = translation(3);
+        service.setAllowPaidFallback(true);
+        when(paid.isConfigured()).thenReturn(true);
+        when(gemini.callTextJson(anyString(), anyString())).thenThrow(new GeminiTextClient.TransportFailure(503, "Busy"));
+        when(paid.callChatJson(anyString(), anyString(), anyInt()))
+                .thenThrow(new DeepSeekClient.EmptyContentException("DeepSeek response contained empty message content."))
+                .thenReturn("{\"translations\":[\"One\",\"<i></i>\",\"Three\"]}",
+                        "{\"translations\":[\"One\"]}", "{\"translations\":[\"Two\",\"Three\"]}");
+        var saved = service.translateEpisodeFromTranscript(1L, null);
+        assertThat(saved.getCuesJson()).containsSubsequence("One", "Two", "Three");
+        assertThat(saved.getCueCount()).isEqualTo(3);
+        verify(gemini).callTextJson(anyString(), anyString());
+        verify(budget, times(4)).recordCaptionCall("deepseek", 0, 0);
+    }
+
+    @Test
+    void emptyGeminiLineRetriesWithoutPaidCalls() throws Exception {
+        var service = translation(2);
+        when(gemini.callTextJson(anyString(), anyString()))
+                .thenReturn("{\"translations\":[\"One\",\" \"]}", translations(2));
+        assertThat(service.translateEpisodeFromTranscript(1L, null).getCueCount()).isEqualTo(2);
+        verify(gemini, times(2)).callTextJson(anyString(), anyString());
+        verifyNoInteractions(paid);
+    }
+
+    @Test
+    void retriesThenSplitsAndReassemblesCuesWithOriginalTiming() throws Exception {
+        var service = translation(26);
         List<Integer> sizes = new ArrayList<>();
         when(gemini.callTextJson(anyString(), anyString())).thenAnswer(inv -> {
             String prompt = inv.getArgument(1);

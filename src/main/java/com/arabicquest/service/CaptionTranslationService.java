@@ -84,6 +84,7 @@ public class CaptionTranslationService {
         int totalBatches = Math.max(1, (int) Math.ceil(sourceCues.size() / (double) BATCH_SIZE));
         List<CaptionCueDto> translatedCues = new ArrayList<>(sourceCues.size());
         boolean usedDeepSeek = false;
+        var providers = new CaptionJobProvider(geminiTextClient, deepSeekClient, retry, this::isAllowPaidFallback);
 
         if (callback != null) callback.onBatchDone(0, totalBatches, "GEMINI");
         for (int b = 0; b < totalBatches; b++) {
@@ -92,7 +93,7 @@ public class CaptionTranslationService {
             int toIdx = Math.min(sourceCues.size(), fromIdx + BATCH_SIZE);
             List<TranscriptParserService.Cue> batch = sourceCues.subList(fromIdx, toIdx);
 
-            BatchResult batchOut = translateBatch(batch, glossary);
+            BatchResult batchOut = translateBatch(batch, glossary, providers);
             if ("DEEPSEEK".equals(batchOut.provider())) usedDeepSeek = true;
             translatedCues.addAll(batchOut.cues());
             if (callback != null) {
@@ -121,22 +122,28 @@ public class CaptionTranslationService {
         CountMismatch(String message) { super(message); }
     }
 
+    private static final class EmptyTranslation extends IllegalStateException {
+        EmptyTranslation(String message) { super(message); }
+    }
+
     private BatchResult translateBatch(
-            List<TranscriptParserService.Cue> batch, List<TranslationGlossaryEntry> glossary) {
+            List<TranscriptParserService.Cue> batch, List<TranslationGlossaryEntry> glossary, CaptionJobProvider providers) {
         try {
-            return translateOnce(batch, glossary);
-        } catch (CountMismatch first) {
+            return translateOnce(batch, glossary, providers);
+        } catch (CountMismatch | EmptyTranslation | DeepSeekClient.EmptyContentException first) {
             retry.pause(1000);
         }
         try {
-            return translateOnce(batch, glossary);
-        } catch (CountMismatch repeated) {
+            return translateOnce(batch, glossary, providers);
+        } catch (CountMismatch | EmptyTranslation | DeepSeekClient.EmptyContentException repeated) {
             int middle = batch.size() / 2;
-            if (middle < MIN_SPLIT_SIZE) throw repeated;
+            // Isolate a blank cue even in a short final batch. Never save a missing translation.
+            int minimum = repeated instanceof CountMismatch ? MIN_SPLIT_SIZE : 1;
+            if (middle < minimum) throw repeated;
             retry.pause(1000);
-            BatchResult left = translateBatch(batch.subList(0, middle), glossary);
+            BatchResult left = translateBatch(batch.subList(0, middle), glossary, providers);
             retry.pause(1000);
-            BatchResult right = translateBatch(batch.subList(middle, batch.size()), glossary);
+            BatchResult right = translateBatch(batch.subList(middle, batch.size()), glossary, providers);
             List<CaptionCueDto> combined = new ArrayList<>(left.cues());
             combined.addAll(right.cues());
             String provider = "DEEPSEEK".equals(left.provider()) ? left.provider() : right.provider();
@@ -145,7 +152,7 @@ public class CaptionTranslationService {
     }
 
     private BatchResult translateOnce(
-            List<TranscriptParserService.Cue> batch, List<TranslationGlossaryEntry> glossary) {
+            List<TranscriptParserService.Cue> batch, List<TranslationGlossaryEntry> glossary, CaptionJobProvider providers) {
         aiUsageGuard.assertCanCallCaption("gemini");
 
         StringBuilder sourceText = new StringBuilder();
@@ -161,32 +168,18 @@ public class CaptionTranslationService {
                 + "Return ONLY JSON matching {\"translations\": [\"line1\", \"line2\", ...]} with the exact array length requested. "
                 + "No HTML tags, no URLs, concise subtitle lines under 160 characters each.";
 
-        String providerUsed = "GEMINI";
-        String rawJson;
-        if (!geminiTextClient.isConfigured() && !allowPaidFallback) {
-            throw new IllegalStateException("GEMINI_API_KEY is not configured.");
-        }
-        try {
-            rawJson = retry.gemini(() -> geminiTextClient.callTextJson(systemInst, prompt));
-        } catch (AiUsageGuard.AiCostCapExceededException | java.util.concurrent.CancellationException stop) {
-            throw stop;
-        } catch (RuntimeException failure) {
-            if (!allowPaidFallback || deepSeekClient == null || !deepSeekClient.isConfigured()) throw failure;
-            providerUsed = "DEEPSEEK";
-            rawJson = retry.counted("deepseek", () -> deepSeekClient.callChatJson(systemInst, prompt, 4096));
-        }
-
-        List<String> lines = parseTranslationArray(rawJson, batch.size());
+        CaptionJobProvider.Reply reply = providers.translate(systemInst, prompt);
+        List<String> lines = parseTranslationArray(reply.json(), batch.size());
         List<CaptionCueDto> out = new ArrayList<>(batch.size());
         for (int i = 0; i < batch.size(); i++) {
             TranscriptParserService.Cue src = batch.get(i);
             String sanitized = CaptionSanitizerSupport.sanitizeCaptionLine(lines.get(i));
             if (sanitized.isEmpty()) {
-                throw new IllegalStateException("Caption batch returned an empty line at index " + i);
+                throw new EmptyTranslation("Caption batch returned an empty line at index " + i);
             }
             out.add(new CaptionCueDto(src.startSeconds(), src.endSeconds(), sanitized));
         }
-        return new BatchResult(out, providerUsed);
+        return new BatchResult(out, reply.provider());
     }
 
     String buildTranslationPrompt(List<String> lines, List<TranslationGlossaryEntry> glossary, String combinedText) {
@@ -215,12 +208,18 @@ public class CaptionTranslationService {
 
     List<String> parseTranslationArray(String rawJson, int expectedCount) {
         if (rawJson == null || rawJson.isBlank()) {
-            throw new IllegalStateException("AI caption translation returned empty response.");
+            throw new EmptyTranslation("AI caption translation returned empty response.");
         }
         try {
             JsonNode root = objectMapper.readTree(rawJson);
+            if (root.isNull() || (root.isTextual() && root.asText().isBlank()) || (root.isObject() && root.isEmpty())) {
+                throw new EmptyTranslation("AI caption translation returned empty content.");
+            }
             JsonNode arr = root.isArray() ? root : root.path("translations");
             if (!arr.isArray() && root.has("cues")) arr = root.path("cues");
+            if (arr.isNull() || (arr.isTextual() && arr.asText().isBlank()) || (arr.isArray() && arr.isEmpty())) {
+                throw new EmptyTranslation("AI caption translation returned empty content.");
+            }
             if (!arr.isArray()) {
                 throw new IllegalStateException("AI caption response missing 'translations' array.");
             }

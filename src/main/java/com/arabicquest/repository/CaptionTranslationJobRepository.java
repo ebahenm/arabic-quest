@@ -20,6 +20,8 @@ public interface CaptionTranslationJobRepository extends JpaRepository<CaptionTr
 
     List<CaptionTranslationJob> findByEpisodeIdAndStatusInOrderByCreatedAtDesc(Long episodeId, Collection<String> statuses);
 
+    int countByStatusIn(Collection<String> statuses);
+
     List<CaptionTranslationJob> findByStatusIn(Collection<String> statuses);
 
     @Query("""

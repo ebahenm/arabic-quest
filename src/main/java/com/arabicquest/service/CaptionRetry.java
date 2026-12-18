@@ -21,15 +21,29 @@ class CaptionRetry {
     }
 
     String gemini(Supplier<String> request) {
+        return gemini(request, false);
+    }
+
+    String gemini(Supplier<String> request, boolean paidAvailable) {
         for (int attempt = 0; ; attempt++) {
             try {
                 return counted("gemini", request);
             } catch (RuntimeException failure) {
+                if (paidAvailable && overloaded(failure)) throw failure;
                 if (attempt >= DELAYS_SECONDS.length || !transientFailure(failure)) throw failure;
                 budget.assertCanCallCaption("gemini");
                 pause(DELAYS_SECONDS[attempt] * 1000L);
             }
         }
+    }
+
+    static boolean overloaded(RuntimeException failure) {
+        if (failure instanceof TooManyRequestsException) return true;
+        int status;
+        if (failure instanceof GeminiTextClient.TransportFailure transport) status = transport.status;
+        else if (failure instanceof HttpStatusCodeException http) status = http.getStatusCode().value();
+        else return false;
+        return status == 429 || status == 503;
     }
 
     private boolean transientFailure(RuntimeException failure) {
