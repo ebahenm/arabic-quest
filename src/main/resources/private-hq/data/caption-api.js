@@ -10,12 +10,27 @@ window.CaptionApi = {
         }
         return res.json();
     },
-    upload(files, courseId, confirmSave, showError) {
+    async queue(courseId, limit, showError) {
+        const res = await window.CaptionApi.send('/api/admin/captions/courses/' + courseId + '/translate-next', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit })
+        }, showError);
+        return window.CaptionApi.readResult(res, showError);
+    },
+    async readResult(res, showError) {
+        if (!res) return null;
+        const body = await res.json().catch(() => null);
+        if (res.ok && body) return body;
+        showError(body?.error || body?.message || 'Request failed (HTTP ' + res.status + ')', true);
+        return null;
+    },
+    async upload({ files, courseId, arabic }, confirmSave, showError) {
+        const path = arabic ? '/api/admin/transcripts/upload-multipart' : '/api/admin/captions/upload-multipart';
         const body = new FormData();
         files.forEach(file => body.append('files', file));
         if (courseId) body.append('playlistId', courseId);
         body.append('confirmSave', String(confirmSave));
-        return window.CaptionApi.send('/api/admin/captions/upload-multipart', { method: 'POST', body }, showError);
+        const res = await window.CaptionApi.send(path, { method: 'POST', body }, showError);
+        return window.CaptionApi.readResult(res, showError);
     },
     async send(url, options, showError) {
         try {
