@@ -43,6 +43,15 @@ public final class CaptionSanitizerSupport {
         return s;
     }
 
+    static final String ARABIC_WARNING = "Arabic file detected — upload this in Arabic Transcript Upload first, then click Translate next N episodes.";
+
+    static boolean mostlyArabic(String text) {
+        long letters = text.codePoints().filter(Character::isLetter).count();
+        long arabic = text.codePoints().filter(Character::isLetter)
+                .filter(c -> c >= '\u0600' && c <= '\u06FF').count();
+        return arabic * 2 > letters;
+    }
+
     public static String sanitizeFileLabel(String rawName) {
         if (rawName == null || rawName.isBlank()) return "caption.vtt";
         String base = rawName.replace('\\', '/');

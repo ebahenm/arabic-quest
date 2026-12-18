@@ -48,6 +48,12 @@ public class CaptionUploadAndQueryService {
     }
 
     @Transactional
+    public int clearEpisode(Long id) { return captionRepo.clearEpisode(id); }
+
+    @Transactional
+    public int clearCourse(Long id) { return captionRepo.clearCourse(id); }
+
+    @Transactional
     public Map<String, Object> processUpload(List<RawFileInput> inputs, Long playlistId, Long explicitEpisodeId, boolean confirmSave) {
         List<Episode> candidates = (playlistId != null)
                 ? episodeRepo.findNonArchivedByPlaylistIdOrderBySortOrderAsc(playlistId)
@@ -63,6 +69,11 @@ public class CaptionUploadAndQueryService {
                 items.add(rejectedRow(safeLabel, "REJECTED_EXTENSION", "Only .srt and .vtt files are allowed."));
                 continue;
             }
+            if (lower.endsWith(".ar.srt") || lower.endsWith(".ar.vtt")) {
+                rejected++;
+                items.add(rejectedRow(safeLabel, "REJECTED_ARABIC", CaptionSanitizerSupport.ARABIC_WARNING));
+                continue;
+            }
             String utf8;
             try {
                 utf8 = parserService.decodeStrictUtf8(input.bytes());
@@ -71,19 +82,24 @@ public class CaptionUploadAndQueryService {
                 items.add(rejectedRow(safeLabel, "REJECTED_INVALID_FILE", ex.getMessage()));
                 continue;
             }
-            Long targetEpId = input.itemEpisodeId() != null ? input.itemEpisodeId() : (inputs.size() == 1 ? explicitEpisodeId : null);
-            MatchResult match = CaptionSanitizerSupport.matchEpisode(safeLabel, candidates, targetEpId);
-            if (match.episode() == null) {
-                rejected++;
-                items.add(rejectedRow(safeLabel, match.status(), match.reason()));
-                continue;
-            }
             TranscriptParserService.ParsedTranscript parsed;
             try {
                 parsed = parserService.parseSrtOrVtt(utf8);
             } catch (IllegalArgumentException ex) {
                 rejected++;
                 items.add(rejectedRow(safeLabel, "REJECTED_PARSE_ERROR", ex.getMessage()));
+                continue;
+            }
+            if (CaptionSanitizerSupport.mostlyArabic(parsed.plainText())) {
+                rejected++;
+                items.add(rejectedRow(safeLabel, "REJECTED_ARABIC", CaptionSanitizerSupport.ARABIC_WARNING));
+                continue;
+            }
+            Long targetEpId = input.itemEpisodeId() != null ? input.itemEpisodeId() : (inputs.size() == 1 ? explicitEpisodeId : null);
+            MatchResult match = CaptionSanitizerSupport.matchEpisode(safeLabel, candidates, targetEpId);
+            if (match.episode() == null) {
+                rejected++;
+                items.add(rejectedRow(safeLabel, match.status(), match.reason()));
                 continue;
             }
             List<CaptionCueDto> cleanCues = parsed.cues().stream()

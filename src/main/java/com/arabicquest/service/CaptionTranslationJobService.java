@@ -99,10 +99,16 @@ public class CaptionTranslationJobService {
 
         List<Map<String, Object>> queued = new ArrayList<>();
         List<Map<String, Object>> skipped = new ArrayList<>();
+        int missing = 0;
+        Set<String> failures = new LinkedHashSet<>();
         for (Episode ep : eps) {
             if (queued.size() >= limit) break;
-            if (hasCaptions.contains(ep.getId())) continue;
+            if (hasCaptions.contains(ep.getId())) {
+                skipped.add(Map.of("episodeId", ep.getId(), "title", ep.getTitle(), "reason", "Already has English captions"));
+                continue;
+            }
             if (!hasTranscript.contains(ep.getId())) {
+                missing++;
                 skipped.add(Map.of("episodeId", ep.getId(), "title", ep.getTitle(), "reason", "Missing Arabic transcript"));
                 continue;
             }
@@ -111,10 +117,24 @@ public class CaptionTranslationJobService {
                 queued.add(Map.of("jobId", job.getId(), "episodeId", ep.getId(),
                         "episodeNumber", ep.getEpisodeNumber(), "title", ep.getTitle(), "status", job.getStatus()));
             } catch (Exception ex) {
-                skipped.add(Map.of("episodeId", ep.getId(), "title", ep.getTitle(), "reason", ex.getMessage()));
+                String reason = Objects.requireNonNullElse(ex.getMessage(), "Could not queue episode");
+                failures.add(reason);
+                skipped.add(Map.of("episodeId", ep.getId(), "title", ep.getTitle(), "reason", reason));
             }
         }
-        return Map.of("queuedCount", queued.size(), "queued", queued, "skipped", skipped);
+        String message = "Queued " + queued.size() + " episode(s) for Gemini translation.";
+        if (queued.isEmpty()) {
+            List<String> reasons = new ArrayList<>();
+            if (eps.isEmpty()) reasons.add("no active episodes in this course");
+            if (missing > 0) reasons.add(missing + " missing Arabic transcript");
+            if (!hasCaptions.isEmpty()) {
+                String verb = hasCaptions.size() == 1 ? " already has" : " already have";
+                reasons.add(hasCaptions.size() + verb + " English captions — clear them first to re-translate");
+            }
+            reasons.addAll(failures);
+            message = "Queued 0: " + String.join(", ", reasons);
+        }
+        return Map.of("queuedCount", queued.size(), "queued", queued, "skipped", skipped, "message", message);
     }
 
     public CaptionTranslationJob enqueueEpisode(Long episodeId) {
