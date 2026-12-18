@@ -1,3 +1,4 @@
+// User account and settings, including whether course access has been explicitly selected.
 package com.arabicquest.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -48,6 +49,14 @@ public class User {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @JsonIgnore
+    @Column(name = "course_selection_saved")
+    private Boolean courseSelectionSaved;
+
+    @JsonIgnore
+    public boolean isCourseSelectionSaved() { return Boolean.TRUE.equals(courseSelectionSaved); }
+    public void markCourseSelectionSaved() { courseSelectionSaved = true; }
 
     public User() {
     }

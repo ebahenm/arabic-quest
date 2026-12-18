@@ -234,7 +234,7 @@
         const currentId = selectedStudent ? selectedStudent.id : null;
         populateSelectorOptions(document.getElementById('admin-student-select'), currentId);
         populateSelectorOptions(document.getElementById('students-tab-student-select'), currentId);
-
+        import('../pages/student-courses.js').then(page => page.showStudentCourses(currentId));
         const actingLabel = document.getElementById('acting-on-student-label');
         const currentTitle = document.getElementById('current-student-title');
         const editInd = document.getElementById('editing-student-indicator');

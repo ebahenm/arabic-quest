@@ -1,3 +1,4 @@
+// Student endpoints for course access, watch sessions, quizzes, reflections and earnings.
 package com.arabicquest.controller;
 
 import com.arabicquest.dto.*;
@@ -19,6 +20,7 @@ public class StudentController {
 
     private final EpisodeRepository episodeRepository;
     private final CourseService courseService;
+    private final StudentCourseAccess access;
     private final QuizService quizService;
     private final PayoutService payoutService;
     private final UserRepository userRepository;
@@ -33,6 +35,7 @@ public class StudentController {
     public StudentController(
             EpisodeRepository episodeRepository,
             CourseService courseService,
+            StudentCourseAccess access,
             QuizService quizService,
             PayoutService payoutService,
             UserRepository userRepository,
@@ -43,6 +46,7 @@ public class StudentController {
             QuestionBankService questionBankService) {
         this.episodeRepository = episodeRepository;
         this.courseService = courseService;
+        this.access = access;
         this.quizService = quizService;
         this.payoutService = payoutService;
         this.userRepository = userRepository;
@@ -56,7 +60,7 @@ public class StudentController {
     @GetMapping("/courses")
     public ResponseEntity<List<CourseCatalogItemResponse>> getCourseCatalog(
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(courseService.getPublishedCourseCatalog(userDetails.getUsername()));
+        return ResponseEntity.ok(access.catalog(userDetails.getUsername()));
     }
 
     @GetMapping("/courses/{courseId}")
@@ -72,7 +76,7 @@ public class StudentController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(required = false) Long courseId,
             @RequestParam(defaultValue = "false") boolean betaUnlock) {
-        return ResponseEntity.ok(courseService.getStudentEpisodes(userDetails.getUsername(), courseId, betaUnlock));
+        return ResponseEntity.ok(access.listEpisodes(userDetails.getUsername(), courseId, betaUnlock));
     }
 
     @PostMapping("/episodes/{episodeId}/favorite")
@@ -152,6 +156,7 @@ public class StudentController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(defaultValue = "false") boolean betaUnlock,
             @Valid @RequestBody QuizSubmissionRequest request) {
+        access.checkSubmission(userDetails.getUsername(), request);
         QuizResultResponse response = quizService.submitQuiz(userDetails.getUsername(), request, betaUnlock);
         return ResponseEntity.ok(response);
     }
@@ -185,6 +190,7 @@ public class StudentController {
     public ResponseEntity<EarningsSummaryResponse> getEarnings(
             @AuthenticationPrincipal UserDetails userDetails) {
         EarningsSummaryResponse summary = payoutService.getStudentEarnings(userDetails.getUsername());
+        access.filterProgress(userDetails.getUsername(), summary);
         return ResponseEntity.ok(summary);
     }
 

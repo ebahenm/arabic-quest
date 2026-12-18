@@ -5,6 +5,7 @@ import com.arabicquest.model.StudentBannerNotification;
 import com.arabicquest.model.StudentPushSubscription;
 import com.arabicquest.model.StudentReminderSettings;
 import com.arabicquest.repository.StudentBannerNotificationRepository;
+import com.arabicquest.repository.StudentCourseEnrollmentRepository;
 import com.arabicquest.repository.StudentPushSubscriptionRepository;
 import com.arabicquest.repository.StudentReminderSettingsRepository;
 import com.arabicquest.service.NotificationDomainEvents.StudentTriggerEvent;
@@ -44,6 +45,7 @@ public class WebPushDeliveryService {
     private final StudentPushSubscriptionRepository subscriptionRepository;
     private final StudentReminderSettingsRepository reminderSettingsRepository;
     private final StudentBannerNotificationRepository bannerRepository;
+    private final StudentCourseEnrollmentRepository enrollments;
     private final ObjectMapper objectMapper;
     private final Executor notificationExecutor;
     private final AtomicInteger inFlight = new AtomicInteger(0);
@@ -58,6 +60,7 @@ public class WebPushDeliveryService {
             StudentPushSubscriptionRepository subscriptionRepository,
             StudentReminderSettingsRepository reminderSettingsRepository,
             StudentBannerNotificationRepository bannerRepository,
+            StudentCourseEnrollmentRepository enrollments,
             ObjectMapper objectMapper,
             @Qualifier("notificationExecutor") Executor notificationExecutor,
             @Value("${VAPID_PUBLIC_KEY:}") String vapidPublicKey,
@@ -67,6 +70,7 @@ public class WebPushDeliveryService {
         this.subscriptionRepository = subscriptionRepository;
         this.reminderSettingsRepository = reminderSettingsRepository;
         this.bannerRepository = bannerRepository;
+        this.enrollments = enrollments;
         this.objectMapper = objectMapper;
         this.notificationExecutor = notificationExecutor;
         configureVapidKeys(vapidPublicKey, vapidPrivateKey, vapidSubject);
@@ -140,6 +144,7 @@ public class WebPushDeliveryService {
 
     public int deliverToStudentSafely(StudentTriggerEvent event) {
         try {
+            if (event.episodeId() != null && enrollments.episodeExcluded(null, event.studentId(), event.episodeId())) return 0;
             StudentReminderSettings settings = getOrCreateReminderSettings(event.studentId());
             if (settings.isStudentMuted()) {
                 return 0;
@@ -250,7 +255,9 @@ public class WebPushDeliveryService {
 
     @Transactional(readOnly = true)
     public List<StudentBannerNotification> listActiveBanners(Long studentId) {
-        return bannerRepository.findByStudentIdAndDismissedAtIsNullOrderByCreatedAtDesc(studentId, PageRequest.of(0, 5));
+        return bannerRepository.findByStudentIdAndDismissedAtIsNullOrderByCreatedAtDesc(studentId, PageRequest.of(0, 5))
+                .stream().filter(b -> b.getEpisodeId() == null ||
+                        !enrollments.episodeExcluded(null, studentId, b.getEpisodeId())).toList();
     }
 
     @Transactional
