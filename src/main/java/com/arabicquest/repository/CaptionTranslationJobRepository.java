@@ -1,3 +1,4 @@
+// Read translation jobs with active work first so the limited board can detect when to stop polling.
 package com.arabicquest.repository;
 
 import com.arabicquest.model.CaptionTranslationJob;
@@ -27,7 +28,8 @@ public interface CaptionTranslationJobRepository extends JpaRepository<CaptionTr
                    j.completedBatches, j.totalBatches, j.cueCount,
                    j.sanitizedError, j.createdAt
             FROM CaptionTranslationJob j
-            ORDER BY j.createdAt DESC, j.id DESC
+            ORDER BY CASE WHEN j.status = 'RUNNING' THEN 0 WHEN j.status = 'QUEUED' THEN 1 ELSE 2 END,
+                     j.createdAt DESC, j.id DESC
             """)
     List<Object[]> findRecentBoardRows(Pageable pageable);
 }

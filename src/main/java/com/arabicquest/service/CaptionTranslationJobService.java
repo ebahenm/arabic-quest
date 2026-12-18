@@ -30,13 +30,16 @@ public class CaptionTranslationJobService {
     private final GeminiTextClient geminiTextClient;
     private final TransactionTemplate requiresNewTx;
     private final ExecutorService workerExecutor;
+    private final CaptionRetry retry;
+    private long lastFinishedNanos;
     private final ConcurrentHashMap<Long, CompletableFuture<CaptionTranslationJob>> futures = new ConcurrentHashMap<>();
 
     public CaptionTranslationJobService(
             CaptionTranslationJobRepository jobRepo, EpisodeRepository episodeRepo,
             EpisodeTranscriptRepository transcriptRepo, EpisodeCaptionRepository captionRepo,
             CaptionTranslationService translationService, AiUsageGuard aiUsageGuard,
-            GeminiTextClient geminiTextClient, TransactionTemplate transactionTemplate) {
+            GeminiTextClient geminiTextClient, TransactionTemplate transactionTemplate, CaptionRetry retry) {
+        this.retry = retry;
         this.jobRepo = jobRepo;
         this.episodeRepo = episodeRepo;
         this.transcriptRepo = transcriptRepo;
@@ -156,7 +159,7 @@ public class CaptionTranslationJobService {
             return jobRepo.save(new CaptionTranslationJob(ep));
         });
         CompletableFuture<CaptionTranslationJob> future = CompletableFuture.supplyAsync(
-                () -> executeJob(created.getId()), workerExecutor);
+                () -> executePaced(created.getId()), workerExecutor);
         futures.put(created.getId(), future);
         return created;
     }
@@ -167,6 +170,17 @@ public class CaptionTranslationJobService {
             try { return f.get(timeoutMs, TimeUnit.MILLISECONDS); } catch (Exception ignored) {}
         }
         return jobRepo.findByIdWithEpisode(jobId).orElseThrow(() -> new IllegalArgumentException("Caption job not found: " + jobId));
+    }
+
+    // Only the single caption worker reads or updates the previous finish time.
+    private CaptionTranslationJob executePaced(Long jobId) {
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastFinishedNanos);
+        if (lastFinishedNanos != 0 && elapsed < 1000) retry.pause(1000 - elapsed);
+        try {
+            return executeJob(jobId);
+        } finally {
+            lastFinishedNanos = System.nanoTime();
+        }
     }
 
     CaptionTranslationJob executeJob(Long jobId) {

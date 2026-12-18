@@ -97,6 +97,16 @@ public class GeminiTextClient {
         return apiKey != null && !apiKey.isBlank();
     }
 
+    // Preserve the status without exposing the original request or response body.
+    static final class TransportFailure extends IllegalStateException {
+        final int status;
+
+        TransportFailure(int status, String message) {
+            super(message);
+            this.status = status;
+        }
+    }
+
     public String callTextJson(String systemInstruction, String userPrompt) {
         if (!isConfigured()) {
             throw new IllegalStateException("GEMINI_API_KEY is not configured.");
@@ -148,9 +158,9 @@ public class GeminiTextClient {
             if (code >= 400 && code < 500) {
                 throw new AiProviderClientException(code, "Gemini API returned HTTP " + code + ": " + detail);
             }
-            throw new IllegalStateException("Gemini API returned HTTP " + code + ": " + detail);
+            throw new TransportFailure(code, "Gemini API returned HTTP " + code + ": " + detail);
         } catch (ResourceAccessException ex) {
-            throw new IllegalStateException("Gemini API network timeout: "
+            throw new TransportFailure(0, "Gemini API network timeout: "
                     + AiErrorSanitizer.sanitizeText(ex.getMessage(), apiKey));
         } catch (RuntimeException ex) {
             throw ex;

@@ -38,6 +38,34 @@ div:has(> #admin-course-status-badge) > div:first-child {
     overflow-wrap: anywhere;
 }
 .caption-scroll th { white-space: nowrap; background: var(--bg-subtle); }
+.caption-job {
+    display: grid;
+    gap: .45rem;
+    padding: .8rem 0;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+    --job-color: #c4b5fd;
+}
+.caption-job[data-status="RUNNING"] { --job-color: #7dd3fc; }
+.caption-job[data-status="DONE"] { --job-color: #6ee7b7; }
+.caption-job[data-status="FAILED"] { --job-color: #fca5a5; }
+.caption-job strong, .caption-job p { color: var(--job-color); margin: 0; }
+.caption-job progress {
+    appearance: none;
+    width: 100%;
+    height: .5rem;
+    border: none;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: var(--bg-subtle);
+}
+.caption-job progress::-webkit-progress-bar { background: rgba(148, 163, 184, .2); }
+.caption-job progress::-webkit-progress-value { background: var(--job-color); transition: width .35s; }
+.caption-job progress::-moz-progress-bar { background: var(--job-color); }
+@media (prefers-reduced-motion: reduce) {
+    .caption-job progress::-webkit-progress-value { transition: none; }
+}
+
 @media (max-width: 800px) {
     .caption-actions button { flex: 1 1 100%; }
     .caption-actions #captions-translate-limit + button { flex: 1 1 9rem; }

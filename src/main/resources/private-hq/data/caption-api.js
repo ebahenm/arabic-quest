@@ -1,5 +1,9 @@
 // Send caption requests with the same cookie and request headers as the admin portal.
 window.CaptionApi = {
+    async jobs(showError) {
+        const res = await window.CaptionApi.send('/api/admin/captions/jobs', {}, showError);
+        return window.CaptionApi.readResult(res, showError);
+    },
     async clear(courseId, episodeId, showError) {
         const scope = episodeId ? '/' + episodeId : '?courseId=' + encodeURIComponent(courseId);
         const res = await window.CaptionApi.send('/api/admin/captions' + scope, { method: 'DELETE' }, showError);
