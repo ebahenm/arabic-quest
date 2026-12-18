@@ -182,7 +182,8 @@ public class CaptionUploadAndQueryService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getRecentJobs() {
-        return jobRepo.findRecentBoardRows(PageRequest.of(0, 25)).stream().map(r -> {
+        int active = jobRepo.countByStatusIn(Set.of("QUEUED", "RUNNING"));
+        return jobRepo.findRecentBoardRows(PageRequest.of(0, active + 25)).stream().map(r -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("jobId", r[0]);
             m.put("episodeId", r[1]);

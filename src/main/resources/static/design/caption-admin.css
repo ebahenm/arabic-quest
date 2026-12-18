@@ -38,6 +38,12 @@ div:has(> #admin-course-status-badge) > div:first-child {
     overflow-wrap: anywhere;
 }
 .caption-scroll th { white-space: nowrap; background: var(--bg-subtle); }
+#captions-jobs-list { font-size: .85rem; margin-bottom: 1rem; }
+#captions-jobs-list > span { display: inline-block; color: #c4b5fd; padding-top: .5rem; }
+#captions-jobs-list summary { cursor: pointer; padding: .55rem 0; color: var(--text-muted); }
+#captions-jobs-list details > div { max-height: 18rem; overflow-y: auto; padding-inline-end: .5rem; }
+#captions-jobs-list details .caption-job { padding: .5rem 0; gap: .2rem; }
+#captions-jobs-list details progress { display: none; }
 .caption-job {
     display: grid;
     gap: .45rem;
@@ -47,6 +53,7 @@ div:has(> #admin-course-status-badge) > div:first-child {
     --job-color: #c4b5fd;
 }
 .caption-job[data-status="RUNNING"] { --job-color: #7dd3fc; }
+.caption-job[data-status="COMPLETED"],
 .caption-job[data-status="DONE"] { --job-color: #6ee7b7; }
 .caption-job[data-status="FAILED"] { --job-color: #fca5a5; }
 .caption-job strong, .caption-job p { color: var(--job-color); margin: 0; }

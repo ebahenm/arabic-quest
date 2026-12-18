@@ -218,21 +218,25 @@ public class DeepSeekClient {
         }
     }
 
+    static final class EmptyContentException extends IllegalStateException {
+        EmptyContentException(String message) { super(message); }
+    }
+
     private ClaudeMessageResponse extractChatResponse(String responseBody) throws Exception {
         if (responseBody == null || responseBody.isBlank()) {
-            throw new IllegalStateException("Empty response from DeepSeek API.");
+            throw new EmptyContentException("Empty response from DeepSeek API.");
         }
         JsonNode root = objectMapper.readTree(responseBody);
         JsonNode choices = root.path("choices");
         if (!choices.isArray() || choices.isEmpty()) {
-            throw new IllegalStateException("DeepSeek response contained no choices.");
+            throw new EmptyContentException("DeepSeek response contained no choices.");
         }
         JsonNode first = choices.get(0);
         String finishReason = first.path("finish_reason").asText("stop");
         String normalizedStop = "length".equalsIgnoreCase(finishReason) ? "max_tokens" : finishReason;
         String rawContent = first.path("message").path("content").asText("");
         if (rawContent.isBlank()) {
-            throw new IllegalStateException("DeepSeek response contained empty message content.");
+            throw new EmptyContentException("DeepSeek response contained empty message content.");
         }
         JsonNode usage = root.path("usage");
         int inputTokens = usage.path("prompt_tokens").asInt(0);
