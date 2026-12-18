@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const state = { courseId: null, missingOnly: true, previewConfirmed: false, pendingFiles: [] };
+    const state = { courseId: null, missingOnly: false };
 
     function el(tag, cls, text) {
         const n = document.createElement(tag);
@@ -26,27 +26,27 @@
     async function loadCourses() {
         const sel = document.getElementById('captions-course-select');
         if (!sel) return;
-        try {
-            const res = await request('/api/admin/courses');
-            if (!res) return;
-            if (!res.ok) { setBanner('Failed to load courses (HTTP ' + res.status + ')', true); return; }
-            const courses = await res.json();
-            const prev = state.courseId;
-            sel.textContent = '';
-            courses.forEach((c) => {
-                const o = el('option', '', c.title + ' (' + (c.activeEpisodeCount ?? c.episodes?.length ?? '—') + ' ep)');
-                o.value = String(c.id);
-                sel.appendChild(o);
-            });
-            if (courses.length) {
-                state.courseId = (prev && courses.some((c) => String(c.id) === String(prev))) ? prev : String(courses[0].id);
-                sel.value = state.courseId;
-            } else {
-                state.courseId = null;
-            }
-        } catch (e) {
-            setBanner('Network error loading courses', true);
+        const res = await request('/api/admin/courses');
+        if (!res) return;
+        if (!res.ok) { setBanner('Failed to load courses (HTTP ' + res.status + ')', true); return; }
+        const courses = await res.json();
+        sel.textContent = '';
+        for (const c of courses) {
+            const count = c.activeEpisodeCount ?? c.episodes?.length ?? '—';
+            sel.add(new Option(c.title + ' (' + count + ' ep)', c.id, false, String(c.id) === state.courseId));
         }
+        state.courseId = sel.value;
+    }
+
+    async function clearEnglish(select, ep) {
+        const courseId = select.value;
+        if (!courseId || (ep && (!ep.episodeId || String(ep.courseId) !== courseId))) return;
+        const target = ep ? 'episode ' + ep.episodeNumber + ' — ' + ep.title : 'all episodes in ' + select.selectedOptions[0].textContent;
+        if (!confirm('Clear English captions for ' + target + '? Arabic transcripts will be kept. This cannot be undone.')) return;
+        const result = await window.CaptionApi.clear(courseId, ep?.episodeId, setBanner);
+        if (!result) return;
+        setBanner('Cleared English captions for ' + result.deletedCount + ' episode(s).', false);
+        await loadEpisodeStatus();
     }
 
     async function refreshAll() {
@@ -58,13 +58,14 @@
         const tbody = document.getElementById('captions-status-body');
         const usageEl = document.getElementById('captions-usage-pill');
         if (!tbody) return;
-        const params = new URLSearchParams();
-        if (state.courseId) params.set('courseId', state.courseId);
-        params.set('missingOnly', String(state.missingOnly));
+        const { courseId, missingOnly } = state;
+        if (!courseId) { tbody.textContent = ''; return; }
+        const params = new URLSearchParams({ courseId, missingOnly });
         const res = await request('/api/admin/captions/status?' + params.toString());
         if (!res) return;
         if (!res.ok) { setBanner('Could not load caption status (HTTP ' + res.status + ')', true); return; }
         const data = await res.json();
+        if (courseId !== state.courseId || missingOnly !== state.missingOnly) return;
         if (usageEl && data.captionUsage) {
             const u = data.captionUsage;
             usageEl.textContent = 'Caption AI calls today: ' + u.callsToday + ' / ' + u.dailyCap + (u.allowPaidFallback ? ' (paid fallback ON)' : ' (Gemini Free only)');
@@ -72,11 +73,9 @@
         tbody.textContent = '';
         const rows = data.episodes || [];
         if (!rows.length) {
-            const tr = el('tr');
-            const td = el('td', '', state.missingOnly ? 'All episodes in this course have both Arabic transcripts and English captions.' : 'No episodes found.');
+            const td = tbody.insertRow().insertCell();
             td.colSpan = 4;
-            tr.appendChild(td);
-            tbody.appendChild(tr);
+            td.textContent = state.missingOnly ? 'All episodes in this course have both Arabic transcripts and English captions.' : 'No episodes found.';
             return;
         }
         rows.forEach((ep) => {
@@ -88,9 +87,14 @@
             tdAr.style.color = ep.hasTranscript ? '#6ee7b7' : '#fcd34d';
             const tdEn = el('td', '', enText);
             tdEn.style.color = ep.hasCaptions ? '#6ee7b7' : '#fca5a5';
-            tr.appendChild(tdAr);
-            tr.appendChild(tdEn);
-            tr.appendChild(el('td', '', ep.courseTitle || ''));
+            if (ep.hasCaptions) {
+                const clear = el('button', 'btn-ghost', 'Clear');
+                clear.type = 'button';
+                clear.style.cssText = 'margin-inline-start:.5rem;padding:.2rem .5rem;color:#fca5a5';
+                clear.addEventListener('click', () => clearEnglish(document.getElementById('captions-course-select'), ep));
+                tdEn.appendChild(clear);
+            }
+            tr.append(tdAr, tdEn, el('td', '', ep.courseTitle || ''));
             tbody.appendChild(tr);
         });
     }
@@ -99,19 +103,14 @@
         const input = document.getElementById('captions-file-input');
         const out = document.getElementById('captions-upload-result');
         const confirmBtn = document.getElementById('captions-confirm-upload-btn');
-        const files = (input && input.files && input.files.length) ? Array.from(input.files) : state.pendingFiles;
-        if (!files.length) { setBanner('Select one or more English .vtt or .srt files first.', true); return; }
-        state.pendingFiles = files;
-        const fd = new FormData();
-        files.forEach((f) => fd.append('files', f));
-        if (state.courseId) fd.append('playlistId', state.courseId);
-        fd.append('confirmSave', String(!!confirmSave));
-        const res = await request('/api/admin/captions/upload-multipart', { method: 'POST', body: fd });
+        if (!input.files.length) { setBanner('Select one or more English .vtt or .srt files first.', true); return; }
+        const res = await window.CaptionApi.upload(Array.from(input.files), state.courseId, confirmSave, setBanner);
         if (!res) return;
         const body = await res.json().catch(() => ({}));
         if (!res.ok) { setBanner(body.message || ('Upload failed (HTTP ' + res.status + ')'), true); return; }
         if (confirmBtn) confirmBtn.disabled = !body.matchedCount || !!confirmSave;
-        setBanner((confirmSave ? 'Saved ' + body.savedCount + ' caption file(s).' : 'Previewed ' + body.matchedCount + ' match(es). Click Confirm & Save to store.'), false);
+        const summary = confirmSave ? 'Saved ' + body.savedCount : 'Matched ' + body.matchedCount;
+        setBanner(summary + ' file(s). Rejected ' + body.rejectedCount + '.', body.rejectedCount > 0);
         if (out) {
             out.textContent = '';
             (body.files || []).forEach((f) => {
@@ -132,7 +131,7 @@
         if (!res) return;
         const body = await res.json().catch(() => ({}));
         if (!res.ok) { setBanner(body.message || ('Queue failed (HTTP ' + res.status + ')'), true); return; }
-        setBanner('Queued ' + (body.queuedCount || 0) + ' episode(s) for Gemini translation.', false);
+        setBanner(body.message, body.queuedCount === 0);
         await Promise.all([loadJobs(), loadEpisodeStatus()]);
     }
 
@@ -216,8 +215,7 @@
         const refBtn = el('button', 'btn-ghost', '↻ Refresh');
         refBtn.type = 'button';
         refBtn.addEventListener('click', refreshAll);
-        head.appendChild(titleWrap);
-        head.appendChild(refBtn);
+        head.append(titleWrap, refBtn);
         card.appendChild(head);
 
         const banner = el('div');
@@ -234,7 +232,7 @@
         missLbl.style.cssText = 'display:flex;align-items:center;gap:0.35rem;font-size:0.85rem;';
         const missChk = el('input');
         missChk.type = 'checkbox';
-        missChk.checked = true;
+        missChk.checked = state.missingOnly;
         missChk.addEventListener('change', () => { state.missingOnly = missChk.checked; loadEpisodeStatus(); });
         missLbl.appendChild(missChk);
         missLbl.appendChild(document.createTextNode('Episodes missing transcript or captions only'));
@@ -245,7 +243,11 @@
         const qBtn = el('button', 'btn-primary', 'Translate next N episodes');
         qBtn.type = 'button';
         qBtn.addEventListener('click', queueTranslation);
-        controls.append(courseSel, missLbl, limitIn, qBtn);
+        const clearCourse = el('button', 'btn-ghost', 'Clear Course English Captions');
+        clearCourse.type = 'button';
+        clearCourse.style.cssText = 'grid-column:1/-1;justify-self:start;color:#fca5a5';
+        clearCourse.addEventListener('click', () => clearEnglish(courseSel));
+        controls.append(courseSel, missLbl, limitIn, qBtn, clearCourse);
         card.appendChild(controls);
 
         const upRow = el('div', 'caption-upload');

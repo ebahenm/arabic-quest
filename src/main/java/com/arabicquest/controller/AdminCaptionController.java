@@ -39,6 +39,16 @@ public class AdminCaptionController {
     public record CaptionFileItem(@JsonAlias({"filename", "name"}) String fileName, String content, String base64Bytes, Long episodeId) {}
     public record BulkCaptionRequest(Long playlistId, Long episodeId, boolean confirmSave, List<CaptionFileItem> files) {}
 
+    @DeleteMapping("/{episodeId}")
+    public Map<String, Integer> clearEpisode(@PathVariable Long episodeId) {
+        return Map.of("deletedCount", captionService.clearEpisode(episodeId));
+    }
+
+    @DeleteMapping
+    public Map<String, Integer> clearCourse(@RequestParam Long courseId) {
+        return Map.of("deletedCount", captionService.clearCourse(courseId));
+    }
+
     @GetMapping("/status")
     public ResponseEntity<Map<String, Object>> getStatus(
             @RequestParam(value = "courseId", required = false) Long courseId,
