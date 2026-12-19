@@ -3,6 +3,8 @@ import * as api from '../data/reader-api.js';
 import * as pages from '../components/pagination.js';
 import {setupDrawer} from '../components/drawer.js';
 import {setupSettings} from '../components/settings.js';
+import {setupNotes} from '../components/notes.js';
+import {setupBook, animateTurn} from '../components/book.js';
 
 const byId = id => document.getElementById(id);
 const message = byId('message');
@@ -11,17 +13,19 @@ const slider = byId('page');
 const sync = byId('sync');
 const prev = byId('prev');
 const next = byId('next');
-let book, save, anchor, loading, frame;
+let book, save, anchor, loading, frame, notes;
 let chapterIndex = -1;
 let updatingMark = false;
 
 function marked() {
-  return book.bookmarks.find(item => pages.pageFor(item) === pages.current);
+  return book.bookmarks.find(item => pages.visible(pages.pageFor(item)));
 }
 
 function updateMark() {
   mark.disabled = !book.signedIn || updatingMark || !!loading;
-  mark.setAttribute('aria-pressed', String(!!marked()));
+  const active = !!marked();
+  mark.setAttribute('aria-pressed', String(active));
+  byId('ribbonTab').hidden = !active;
 }
 
 function turn(page, persist = true, target = null) {
@@ -29,11 +33,15 @@ function turn(page, persist = true, target = null) {
   const chapter = book.chapters[chapterIndex];
   const remaining = chapter.wordCount * (1 - pages.current / pages.count);
   byId('remaining').textContent = 'متبقٍ نحو ' + Math.ceil(remaining / 180) + ' د في الفصل';
-  byId('number').textContent = (pages.current + 1) + ' / ' + pages.count;
+  const first = pages.current + 1;
+  const label = pages.spread === 2 && first < pages.count ? first + '–' + (first + 1) : first;
+  byId('number').textContent = label + ' / ' + pages.count;
   prev.disabled = pages.current === 0 && chapterIndex === 0;
-  next.disabled = pages.current === pages.count - 1 && chapterIndex === book.chapters.length - 1;
-  slider.disabled = pages.count < 2;
-  slider.max = pages.count;
+  next.disabled = pages.visible(pages.count - 1) && chapterIndex === book.chapters.length - 1;
+  byId('corner').disabled = next.disabled;
+  slider.disabled = pages.count <= pages.spread;
+  slider.step = pages.spread;
+  slider.max = pages.count - (pages.count - 1) % pages.spread;
   slider.value = pages.current + 1;
   updateMark();
   if (persist) {
@@ -55,11 +63,20 @@ function reflow() {
   });
 }
 
-async function navigate(index, position, last = false) {
+function showTarget(position, last) {
+  if (position?.highlight) {
+    const element = notes.find(position.highlight);
+    if (element) return turn(pages.pageOfMark(element));
+    notes.detached();
+  }
+  turn(last ? pages.count - 1 : position ? pages.pageFor(position) : 0, true, position);
+}
+
+async function navigate(index, position, last = false, direction = 0) {
   const chapter = book.chapters[index];
   if (!chapter) return;
   if (chapterIndex === index && !loading && message.hidden) {
-    turn(position ? pages.pageFor(position) : 0, true, position);
+    showTarget(position, false);
     return;
   }
   loading?.abort();
@@ -72,6 +89,7 @@ async function navigate(index, position, last = false) {
     const chunks = await api.chapterText(chapter, task.signal);
     if (task.signal.aborted) return;
     pages.render(chapter, chunks);
+    notes?.repaint();
     byId('chapterTitle').textContent = chapter.title;
     await document.fonts.ready;
     if (task.signal.aborted) return;
@@ -79,7 +97,8 @@ async function navigate(index, position, last = false) {
     chapterIndex = index;
     message.hidden = true;
     loading = null;
-    turn(last ? pages.count - 1 : position ? pages.pageFor(position) : 0, true, position);
+    showTarget(position, last);
+    if (direction) animateTurn(direction);
   } catch {
     if (task.signal.aborted) return;
     task.abort();
@@ -91,9 +110,12 @@ async function navigate(index, position, last = false) {
 
 function move(step) {
   if (loading || !anchor) return;
-  const page = pages.current + step;
-  if (page < 0 || page >= pages.count) navigate(chapterIndex + step, null, step < 0);
-  else turn(page);
+  const page = pages.current + step * pages.spread;
+  if (page < 0 || page >= pages.count) navigate(chapterIndex + step, null, step < 0, step);
+  else {
+    turn(page);
+    animateTurn(step);
+  }
 }
 
 async function toggleMark() {
@@ -140,7 +162,11 @@ function bindControls(openContents) {
 
 async function start() {
   mark.disabled = true;
-  setupSettings(reflow, pages.vowels);
+  setupBook();
+  setupSettings(reflow, visible => {
+    pages.vowels(visible);
+    notes?.repaint();
+  });
   try {
     book = await api.openBook();
     if (!book.chapters.length) throw new Error('لا توجد فصول لهذا الكتاب.');
@@ -148,7 +174,9 @@ async function start() {
     byId('bookTitle').textContent = book.metadata.title;
     if (book.signedIn) save = api.progressWriter(sync);
     else sync.textContent = 'سجّل الدخول لحفظ موضعك';
-    bindControls(setupDrawer(book, navigate, () => chapterIndex));
+    const open = setupDrawer(book, navigate, () => chapterIndex);
+    if (book.signedIn) notes = setupNotes(book, open, navigate);
+    bindControls(() => open('toc'));
     new ResizeObserver(reflow).observe(byId('frame'));
     document.fonts.addEventListener('loadingdone', reflow);
     const index = book.chapters.findLastIndex(chapter => chapter.firstChunk <= book.resume?.chunkId);

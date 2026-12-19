@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>بيت الحكمة • تراثُنا</title>
   <link rel="stylesheet" href="./reader.css">
+  <link rel="stylesheet" href="./components/book.css">
+  <link rel="stylesheet" href="./components/notes.css">
   <script type="module" src="./pages/reader.js"></script>
 </head>
 <body>
@@ -26,19 +28,24 @@
   <nav aria-label="أدوات القراءة">
     <button data-panel="toc" title="الفهرس (T)" aria-label="الفهرس"><svg><use href="#contents"/></svg><span>الفهرس</span></button>
     <button data-panel="search" title="بحث" aria-label="بحث في الكتاب"><svg><use href="#lens"/></svg></button>
+    <button data-panel="notes" hidden title="هوامشي" aria-label="التظليل والملاحظات"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5M4 15l5 5M14 20h7"/></svg></button>
     <button id="mark" aria-label="حفظ علامة" aria-pressed="false" title="علامة مرجعية (B)"><svg><use href="#ribbon"/></svg></button>
     <button data-panel="settings" class="type" title="إعدادات القراءة" aria-label="إعدادات القراءة">عـ<span>ع</span></button>
     <button id="focus" aria-label="وضع التركيز" aria-pressed="false" title="التركيز (F)"><svg><use href="#expand"/></svg></button>
   </nav>
 </header>
 <main>
+  <div id="ribbonTab" hidden aria-hidden="true"></div>
+  <button id="corner" aria-label="اقلب الصفحة" disabled></button>
   <div class="running"><b id="bookTitle">بيت الحكمة</b><svg aria-hidden="true"><use href="#star"/></svg><span id="chapterTitle"></span></div>
   <div id="frame">
     <article id="pages" tabindex="0" aria-label="صفحات الفصل"></article>
+    <div id="shade" aria-hidden="true"></div>
     <div id="message" role="status">جارٍ فتح الكتاب…</div>
   </div>
   <div class="footnote"><span id="remaining"></span><span id="sync" role="status"></span></div>
 </main>
+<button id="annotate" hidden>تظليل وإضافة ملاحظة</button>
 <footer>
   <button id="prev" aria-label="الصفحة السابقة" disabled><svg><use href="#arrow"/></svg></button>
   <div class="track">
@@ -56,6 +63,23 @@
 <dialog id="drawer" aria-labelledby="panelTitle">
   <header><h2 id="panelTitle"></h2><button id="close" aria-label="إغلاق">×</button></header>
   <section id="toc" hidden><div id="chapters"></div><h3>علاماتي المرجعية</h3><div id="marks"></div></section>
+  <section id="notes" hidden>
+    <form id="noteEditor" hidden>
+      <blockquote id="quote"></blockquote>
+      <fieldset><legend>لون التظليل</legend>
+        <label data-ink="GOLD"><input type="radio" name="ink" value="GOLD" checked>ذهبي</label>
+        <label data-ink="SAGE"><input type="radio" name="ink" value="SAGE">أخضر</label>
+        <label data-ink="ROSE"><input type="radio" name="ink" value="ROSE">وردي</label>
+        <label data-ink="SKY"><input type="radio" name="ink" value="SKY">سماوي</label>
+      </fieldset>
+      <label for="noteText">ملاحظة خاصة (اختياري)</label>
+      <textarea id="noteText" rows="4" maxlength="2000" dir="auto"></textarea>
+      <div><button type="submit">حفظ</button><button type="button" id="discard">رجوع</button>
+        <button type="button" id="removeNote">حذف</button></div>
+    </form>
+    <p id="noteStatus" role="status"></p>
+    <div id="noteList"></div>
+  </section>
   <section id="search" hidden>
     <form><input id="query" type="search" maxlength="256" placeholder="اكتب كلمة أو أكثر" aria-label="كلمات البحث" required>
       <button>بحث</button></form>
@@ -72,6 +96,8 @@
     <label>تباعد الأسطر <input id="spacing" type="range" min="1.65" max="2.5" step=".05" value="1.95"></label>
     <label>الهوامش <input id="margin" type="range" min="3" max="16" value="9"></label>
     <label>إظهار التشكيل <input id="vowels" type="checkbox" checked></label>
+    <label>انحناء خفيف عند التقليب <input id="curl" type="checkbox" autocomplete="off"></label>
+    <label>صوت تقليب الورق <input id="sound" type="checkbox" autocomplete="off"></label>
     <p class="keys">← التالية · → السابقة · B علامة · T الفهرس · F التركيز · Esc إغلاق</p>
   </section>
 </dialog>

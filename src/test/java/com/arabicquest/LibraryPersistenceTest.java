@@ -133,6 +133,61 @@ class LibraryPersistenceTest {
         verify(objects, never()).read(anyString());
     }
 
+    @Test
+    void highlightsFollowTheSignedInAccountAndPreserveTheirQuoteOnEdit() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        Cookie reader = session(account(Role.ROLE_STUDENT));
+        var evidence = new License(LicenseType.PUBLIC_DOMAIN, "https://example.org/test", "Original", true);
+        UUID id = catalog.importDraft(admin, new Metadata("كتاب", "مؤلف", "علم"), evidence,
+                "book.md", "إنّ العِلْمَ نورٌ".getBytes(UTF_8));
+        catalog.publish(admin, id, evidence);
+        String path = "/api/library/books/" + id;
+        String url = path + "/highlights";
+        String selection = """
+                {"chunkId":1,"normalizedQuote":"العلم","prefix":"ان ","suffix":" نور","color":"SAGE","note":"ملاحظة"}
+                """;
+        mvc.perform(post(url).contentType("application/json").content(selection)).andExpect(status().isUnauthorized());
+        mvc.perform(post(url).cookie(reader).contentType("application/json").content(selection))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].normalizedQuote").value("العلم"))
+                .andExpect(jsonPath("$[0].prefix").value("ان ")).andExpect(jsonPath("$[0].suffix").value(" نور"));
+        Long key = db.queryForObject("SELECT id FROM library_highlight WHERE book_id=?", Long.class, id.toString());
+        String item = url + "/" + key;
+        String edit = "{\"color\":\"ROSE\",\"note\":\"خاص\"}";
+        mvc.perform(put(item).cookie(session(admin)).contentType("application/json").content(edit))
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(delete(item).cookie(session(admin)).header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(path).cookie(session(admin))).andExpect(jsonPath("$.highlights").isEmpty());
+        mvc.perform(get(path).cookie(reader)).andExpect(jsonPath("$.highlights[0].note").value("ملاحظة"));
+        mvc.perform(put(item).cookie(reader).contentType("application/json").content(edit))
+                .andExpect(jsonPath("$[0].normalizedQuote").value("العلم"))
+                .andExpect(jsonPath("$[0].color").value("ROSE")).andExpect(jsonPath("$[0].note").value("خاص"));
+        mvc.perform(delete(item).cookie(reader).header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void highlightsRequireBookAccessAndAValidAnchor() throws Exception {
+        User owner = account(Role.ROLE_ADMIN);
+        Cookie reader = session(account(Role.ROLE_STUDENT));
+        var license = new License(LicenseType.PRIVATE_PERSONAL_ONLY, null, null, false);
+        UUID id = catalog.importDraft(owner, new Metadata("كتاب", "مؤلف", "علم"), license,
+                "book.md", "العلم".getBytes(UTF_8));
+        String url = "/api/library/books/" + id + "/highlights";
+        String selection = """
+                {"chunkId":1,"normalizedQuote":"العلم","prefix":"","suffix":"","color":"SKY"}
+                """;
+        mvc.perform(post(url).cookie(reader).contentType("application/json").content(selection))
+                .andExpect(status().isForbidden());
+        for (String invalid : List.of(selection.replace("1", "8"), selection.replace("العلم", " "),
+                selection.replace("العلم", "ع".repeat(1201)))) {
+            mvc.perform(post(url).cookie(session(owner)).contentType("application/json").content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM library_highlight WHERE book_id=?",
+                Long.class, id.toString())).isZero();
+    }
+
     private Cookie session(User user) {
         return new Cookie(JwtService.AUTH_COOKIE_NAME, jwt.generateToken(user));
     }

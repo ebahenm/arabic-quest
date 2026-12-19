@@ -5,7 +5,7 @@ Work one phase per branch. Wait for green CI and explicit instructions before th
 
 - [x] L1 · `feature/library-l1` — backend implementation ready for review. Check the PR for the latest CI result.
 - [x] L2a · `feature/library-l2a` — reader, Arabic typography, pagination, progress, bookmarks, TOC and search.
-- [ ] L2b · `feature/library-l2b` — page turns, spreads, highlights, notes and detached anchors.
+- [x] L2b · `feature/library-l2b` — page turns, spreads, highlights, notes and detached anchors.
 - [ ] L3 · `feature/library-l3` — bookshelf, generated covers, filters and continue reading.
 - [ ] L4 · `feature/library-l4` — admin editor, uploads, publication controls and aggregate counts.
 - [ ] L5 · `feature/library-l5` — offline sync, accessibility and operator guide.
@@ -30,5 +30,11 @@ Local verification passed all 154 tests in one `mvn clean test` run, including n
 - [x] The reader requests only the selected chapter. Search reads the separate token index. Appearance settings stay on the device. Signed-in positions and bookmarks sync through the server.
 - [x] Arabic WOFF2 subsets from [Google Fonts](https://fonts.googleapis.com/css2?family=Amiri&family=Scheherazade+New&display=swap) ship with the [Amiri](https://github.com/google/fonts/tree/main/ofl/amiri) and [Scheherazade New](https://github.com/google/fonts/tree/main/ofl/scheherazadenew) OFL licenses.
 - [x] Verified with MockMvc session cookies, H2 and mocked S3. Headless Chrome with a synthetic two-chapter book and mock API covered 360×800, 390×844, 430×932, 844×390 and 1280×800, including reflow, search, bookmarks and reload.
-- [ ] Wait for approval before L2b. Check RTL turns (← next, → previous), B, T, F, Esc and saved positions after rotation when adding spreads.
-- [ ] Later phases must keep highlights anchored by normalized quote, prefix, suffix and chunk ID. No cash awards, offset anchors or full book text in PostgreSQL.
+
+## L2b handoff
+
+- [x] Stacked on [L2a #49](https://github.com/ebahenm/arabic-quest/pull/49). At 1024×560 and larger, turns advance two RTL pages. Narrower or shorter screens keep one page. Sound and curl start off. Reduced motion disables animation.
+- [x] Select text within one chunk to add a private note. Tap the highlight to edit, or open the pencil drawer. Quote, prefix, suffix and chunk ID are stored in the existing highlight table. No offsets or schema changes.
+- [x] Only loaded chapters are matched. Opening a note from another chapter loads it first. Missing or ambiguous quotes remain editable in the drawer as detached notes. No background full-book scan.
+- [x] Run `node --test src/test/js/library-anchors.test.mjs` for repeated quotes, tashkeel, edits and ambiguity. Headless Chrome with a synthetic book covered overlapping selections, removal of the source passage, odd spreads, reduced motion and opt-in audio.
+- [ ] Wait for approval before L3. Keep reader URLs, private annotations, licensing checks and the zero-cash policy intact.

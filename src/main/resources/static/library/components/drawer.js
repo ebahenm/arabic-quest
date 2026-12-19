@@ -3,7 +3,7 @@ import {search} from '../data/reader-api.js';
 
 const byId = id => document.getElementById(id);
 const drawer = byId('drawer');
-const titles = {toc: 'فهرس الكتاب', settings: 'إعدادات القراءة', search: 'بحث في الكتاب'};
+const titles = {toc: 'فهرس الكتاب', settings: 'إعدادات القراءة', search: 'بحث في الكتاب', notes: 'هوامشي'};
 
 export function setupDrawer(book, navigate, currentChapter) {
   function chapterOf(id) {
@@ -82,5 +82,5 @@ export function setupDrawer(book, navigate, currentChapter) {
   drawer.onclick = event => {
     if (event.clientX < drawer.getBoundingClientRect().left) drawer.close();
   };
-  return () => open('toc');
+  return open;
 }

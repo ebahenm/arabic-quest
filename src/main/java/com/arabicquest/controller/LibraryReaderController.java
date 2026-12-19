@@ -2,6 +2,7 @@
 package com.arabicquest.controller;
 
 import com.arabicquest.model.ReaderState;
+import com.arabicquest.model.LibraryHighlight;
 import com.arabicquest.model.ReaderState.*;
 import com.arabicquest.model.User;
 import com.arabicquest.repository.UserRepository;
@@ -58,5 +59,22 @@ public class LibraryReaderController {
     @DeleteMapping("/bookmarks/{bookmarkId}")
     public List<Bookmark> remove(Authentication auth, @PathVariable UUID bookId, @PathVariable long bookmarkId) {
         return state.removeBookmark(reader(auth), bookId, bookmarkId);
+    }
+
+    @PostMapping("/highlights")
+    public List<LibraryHighlight> addHighlight(Authentication auth, @PathVariable UUID bookId,
+                                                @Valid @RequestBody LibraryHighlight.Selection selection) {
+        return state.addHighlight(reader(auth), bookId, selection);
+    }
+
+    @PutMapping("/highlights/{id}")
+    public List<LibraryHighlight> editHighlight(Authentication auth, @PathVariable UUID bookId, @PathVariable long id,
+                                                 @Valid @RequestBody LibraryHighlight.Edit edit) {
+        return state.editHighlight(reader(auth), bookId, id, edit);
+    }
+
+    @DeleteMapping("/highlights/{id}")
+    public List<LibraryHighlight> deleteHighlight(Authentication auth, @PathVariable UUID bookId, @PathVariable long id) {
+        return state.removeHighlight(reader(auth), bookId, id);
     }
 }
