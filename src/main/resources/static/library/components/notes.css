@@ -1,0 +1,22 @@
+/* Legible annotation colors on all paper themes and a private margin-note editor. */
+[data-ink=GOLD]{--ink-color:#f6d683}
+[data-ink=SAGE]{--ink-color:#bbd8ad}
+[data-ink=ROSE]{--ink-color:#f5bec1}
+[data-ink=SKY]{--ink-color:#b2d8f0}
+mark[data-ink]{background:var(--ink-color);color:#23221c;border-radius:.12em;cursor:pointer}
+#annotate{position:fixed;inset:auto 50% max(14px,env(safe-area-inset-bottom)) auto;transform:translateX(50%);
+ z-index:3;padding-inline:18px;white-space:nowrap;box-shadow:0 4px 20px #0003;background:var(--accent);color:var(--invert)}
+#noteEditor{display:block}
+#noteEditor fieldset{border:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#noteEditor label{margin:6px 0}
+#noteEditor [data-ink]{background:var(--ink-color);color:#23221c;border-radius:8px;justify-content:start;gap:6px;padding:4px}
+#noteText{width:100%;font:inherit;padding:10px;resize:vertical;color:var(--ink);background:var(--desk);
+ border:1px solid var(--gold);border-radius:8px;margin-bottom:10px}
+#notes blockquote{border-inline-start:4px solid var(--ink-color,var(--gold));padding-inline:12px;margin:12px 0;
+ font:22px/1.7 Amiri,serif;max-height:9em;overflow:auto}
+#notes{overflow-wrap:anywhere}
+#notes p{white-space:pre-wrap}
+#notes button[type=button],#noteList button{background:transparent;color:var(--accent)}
+#noteList article{border-bottom:1px solid var(--gold);padding:16px 0}
+#notes .detached{font-weight:bold;color:var(--accent)}
+@media(max-width:370px){.toolbar{padding-inline:4px}.toolbar .brand svg{width:28px}}

@@ -19,6 +19,9 @@ export const openBook = () => request('');
 export const search = query => request('/search?q=' + encodeURIComponent(query));
 export const addMark = position => request('/bookmarks', 'PUT', position);
 export const removeMark = id => request('/bookmarks/' + id, 'DELETE');
+export const addHighlight = selection => request('/highlights', 'POST', selection);
+export const editHighlight = (id, edit) => request('/highlights/' + id, 'PUT', edit);
+export const removeHighlight = id => request('/highlights/' + id, 'DELETE');
 
 export async function chapterText(chapter, signal) {
   const chunks = [];
