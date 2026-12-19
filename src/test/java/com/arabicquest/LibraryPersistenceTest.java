@@ -188,6 +188,66 @@ class LibraryPersistenceTest {
                 Long.class, id.toString())).isZero();
     }
 
+    @Test
+    void shelfOnlyListsPublishedEditionsAndTheReadersOwnPrivateBooks() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        Cookie student = session(account(Role.ROLE_STUDENT));
+        var evidence = new License(LicenseType.PUBLIC_DOMAIN, "https://example.org/source", "Original", true);
+        var personal = new License(LicenseType.PRIVATE_PERSONAL_ONLY, null, null, false);
+        UUID published = importBook(admin, "المنشور", evidence);
+        catalog.publish(admin, published, evidence);
+        importBook(admin, "مسودة", evidence);
+        importBook(admin, "كتاب خاص", personal);
+        String shelf = "/api/library/books";
+        mvc.perform(get(shelf)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/library/index.html")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/library/index.html").cookie(student)).andExpect(status().isOk());
+        mvc.perform(get(shelf).cookie(student)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.signedIn").value(true))
+                .andExpect(jsonPath("$.books.length()").value(1))
+                .andExpect(jsonPath("$.books[0].title").value("المنشور"))
+                .andExpect(jsonPath("$.books[0].licenseType").value("PUBLIC_DOMAIN"))
+                .andExpect(jsonPath("$.books[0].ownerId").doesNotExist())
+                .andExpect(jsonPath("$.books[0].sourceUrl").doesNotExist());
+        mvc.perform(get(shelf).cookie(session(admin))).andExpect(jsonPath("$.books.length()").value(2))
+                .andExpect(jsonPath("$.books[?(@.licenseType == 'PRIVATE_PERSONAL_ONLY')].title")
+                        .value(org.hamcrest.Matchers.contains("كتاب خاص")));
+        verify(objects, never()).read(anyString());
+    }
+
+    @Test
+    void shelfResumesOnlyMyLatestUnfinishedBookAndCannotPayCash() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        User student = account(Role.ROLE_STUDENT);
+        Cookie reader = session(student);
+        var evidence = new License(LicenseType.PUBLIC_DOMAIN, "https://example.org/source", "Original", true);
+        UUID readingNow = importBook(admin, "كتاب أول", evidence);
+        UUID finished = importBook(admin, "كتاب ثان", evidence);
+        for (UUID id : List.of(readingNow, finished)) {
+            catalog.publish(admin, id, evidence);
+            double fraction = id.equals(readingNow) ? 0.65 : 1;
+            mvc.perform(put("/api/library/books/" + id + "/progress").cookie(reader).contentType("application/json")
+                    .content("{\"chunkId\":1,\"pageFraction\":" + fraction + "}")).andExpect(status().isOk());
+        }
+        String path = "/api/library/books";
+        mvc.perform(get(path).cookie(reader)).andExpect(jsonPath("$.resumeId").value(readingNow.toString()))
+                .andExpect(jsonPath("$.books[*].percent").value(org.hamcrest.Matchers.containsInAnyOrder(65, 100)));
+        mvc.perform(get(path).cookie(session(admin))).andExpect(jsonPath("$.resumeId").doesNotExist())
+                .andExpect(jsonPath("$.books[*].percent").value(org.hamcrest.Matchers.contains(0, 0)));
+        mvc.perform(get("/api/student/journey").cookie(reader)).andExpect(jsonPath("$.streakDays").value(1))
+                .andExpect(jsonPath("$.badges").isArray());
+        for (String table : List.of("episode_reward_claims", "playlist_bonus_claims", "payouts")) {
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE student_id=?",
+                    Long.class, student.getId())).as(table).isZero();
+        }
+    }
+
+    private UUID importBook(User admin, String title, License license) {
+        return catalog.importDraft(admin, new Metadata(title, "مؤلف", "علم"), license,
+                "book.md", "العلم نور".getBytes(UTF_8));
+    }
+
     private Cookie session(User user) {
         return new Cookie(JwtService.AUTH_COOKIE_NAME, jwt.generateToken(user));
     }

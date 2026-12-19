@@ -173,6 +173,9 @@
         });
         goalRow.appendChild(sel);
         goalCard.appendChild(goalRow);
+        const library = el('a', 'btn-primary', 'بيت الحكمة · Arabic Library');
+        library.href = '/library/index.html';
+        goalCard.appendChild(library);
         topRow.appendChild(goalCard);
         root.appendChild(topRow);
 

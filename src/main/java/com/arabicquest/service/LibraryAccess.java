@@ -33,13 +33,15 @@ public class LibraryAccess {
     }
 
     public void requireRead(User actor, LibraryBook book) {
+        if (!canRead(actor, book)) throw new SecurityException("Library book is unavailable.");
+    }
+
+    boolean canRead(User actor, LibraryBook book) {
         boolean signedIn = actor != null && actor.getId() != null && actor.isEnabled();
         if (privateOnly(book) || book.status() != Status.PUBLISHED) {
-            if (signedIn && actor.getId().equals(book.ownerId())) return;
-        } else if (verified(book.license()) && (signedIn || publicMode)) {
-            return;
+            return signedIn && actor.getId().equals(book.ownerId());
         }
-        throw new SecurityException("Library book is unavailable.");
+        return verified(book.license()) && (signedIn || publicMode);
     }
 
     private boolean privateOnly(LibraryBook book) {

@@ -1,0 +1,35 @@
+/* Double gilt frames, embossed Arabic type and length-scaled spines. */
+.emerald{--hide:#115843;--dark:#052c22}
+.lapis{--hide:#264b84;--dark:#0f2142}
+.burgundy{--hide:#842f40;--dark:#400e1b}
+.ochre{--hide:#9c541c;--dark:#502406}
+.teal{--hide:#24545d;--dark:#102e39}
+.rosette,.tooling{fill:none;stroke:currentColor;stroke-width:1.15;stroke-linejoin:round}
+.binding,.backbone{
+ --foil:#edc475;position:relative;display:block;isolation:isolate;color:var(--foil);
+ border-radius:3px 6px 6px 3px;background:
+ linear-gradient(90deg,#0003,transparent 4%,transparent 88%,#0004 91%,#fff2 92%,transparent 97%,#0004),
+ repeating-linear-gradient(33deg,#fff1 0,transparent 1px 4px),
+ radial-gradient(ellipse at 45% 12%,var(--hide),var(--dark));
+ box-shadow:inset 0 1px 1px #fff6,inset 0 -2px 2px #0005,inset 2px 0 2px #fff2,3px 2px 0 var(--dark),
+  5px 3px 2px #120902aa,8px 10px 14px #10070199;
+ text-shadow:0 1px 1px #1a0c04,0 -1px 0 #0008;font-family:Amiri,serif;font-weight:700;text-align:center;
+}
+.binding{width:100%;aspect-ratio:160/234;container-type:inline-size}
+.binding::before,.binding::after{content:"";position:absolute;inset:4.2% 8% 4.2% 5%;border:1px solid var(--foil)}
+.binding::after{inset:5.6% 10% 5.6% 7%;border-color:#e8b961b8}
+.binding .tooling{position:absolute;inset:0;width:100%;height:100%;stroke-width:1;opacity:.96}
+.binding .rosette{position:absolute;width:52%;height:auto;top:44%;left:22.5%;filter:drop-shadow(0 1px 1px #180a04)}
+.coverTitle,.byline{color:#ffe6a1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.binding .coverTitle,.byline{position:absolute;inset-inline:12% 10%;text-wrap:balance}
+.binding .coverTitle{top:26%;transform:translateY(-50%);font-size:13.2cqw;line-height:1.38;-webkit-line-clamp:2}
+.binding.long .coverTitle{font-size:9.6cqw;-webkit-line-clamp:3}
+.byline{top:82%;transform:translateY(-50%);font-size:9cqw;line-height:1.4;-webkit-line-clamp:2}
+.backbone{width:var(--thickness);height:var(--height);border-radius:6px 6px 2px 2px;
+ background:linear-gradient(90deg,#0007,#fff1 22%,transparent 56%,#0008),linear-gradient(var(--hide),var(--dark))}
+.backbone::before,.backbone::after{content:"";position:absolute;inset:7% 0 auto;height:4px;
+ border-block:1px solid;box-shadow:0 2px 2px #0006}
+.backbone::after{inset:auto 0 5%}
+.backbone .rosette{width:27px;height:27px;position:absolute;bottom:10%;left:50%;transform:translateX(-50%);stroke-width:2}
+.backbone .coverTitle{position:absolute;inset:14% 0 auto;margin:auto;writing-mode:vertical-rl;
+ height:59%;font-size:19px;white-space:nowrap;text-overflow:ellipsis;display:block;line-height:var(--thickness)}

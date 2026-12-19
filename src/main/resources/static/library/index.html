@@ -1,0 +1,82 @@
+<!-- The Arabic library lobby, with a reading desk and category shelves. -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>بيت الحكمة • تراثُنا</title>
+  <link rel="stylesheet" href="./pages/lobby.css">
+  <link rel="stylesheet" href="./components/bookshelf.css">
+  <link rel="stylesheet" href="./components/cover.css">
+  <script type="module" src="./pages/lobby.js"></script>
+</head>
+<body>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="library" viewBox="0 0 40 40">
+    <path d="M3 35h34M6 31h28M8 28V15h24v13M13 15V9L20 3l7 6v6M14 28V18m12 10V18M4 15h32M5 10l4-4 4 4m14 0 4-4 4 4M20 18v10"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M20 12H4m6 6-6-6 6-6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></symbol>
+  <symbol id="flame" viewBox="0 0 24 24"><path d="M10 2c1 6-7 8-6 13a8 8 0 0 0 16-1l-2-7-3 4Q15 5 10 2Zm2 11c-7 8 5 11 2 3z"/></symbol>
+  <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="covers" viewBox="0 0 24 24"><path d="M3 4h7v16H3zm11 0h7v16h-7z"/></symbol>
+  <symbol id="spines" viewBox="0 0 24 24"><path d="M3 4h4v16H3zm7 0h3v16h-3zm5 1 3-1 4 15-3 1z"/></symbol>
+</svg>
+<header class="mast">
+  <div class="wrap">
+    <div class="brand"><svg><use href="#library"/></svg>تراثُنا</div>
+    <i aria-hidden="true"></i>
+    <h1>بيت الحكمة</h1>
+    <a href="/student">بوابة الطالب <svg><use href="#arrow"/></svg></a>
+  </div>
+</header>
+<main class="wrap">
+  <section id="desk" aria-labelledby="heroTitle" hidden>
+    <div id="preview" aria-hidden="true"></div>
+    <div class="intro">
+      <div class="kicker"><svg><use href="#book"/></svg><span id="eyebrow"></span></div>
+      <h2 id="heroTitle"></h2>
+      <p id="author"></p>
+      <div class="actions">
+        <a id="read"><span></span><svg><use href="#arrow"/></svg></a>
+        <div id="completion" role="progressbar" aria-label="نسبة إنجاز الكتاب" hidden></div>
+      </div>
+    </div>
+    <aside id="journey" aria-label="رحلتي" hidden>
+      <div class="streak"><svg><use href="#flame"/></svg>أيام متتالية <b id="days"></b></div>
+      <details>
+        <summary>شاراتي <span id="tally"></span></summary>
+        <ul id="badges"></ul>
+      </details>
+      <div id="medals" aria-hidden="true"></div>
+    </aside>
+  </section>
+  <section aria-labelledby="shelfTitle">
+    <div class="sectionTitle">
+      <h2 id="shelfTitle">رفوف المكتبة</h2>
+      <span id="count" role="status">جارٍ تحميل المكتبة…</span>
+      <div class="modes" role="group" aria-label="عرض الكتب" hidden>
+        <button id="front" aria-pressed="true" title="عرض الأغلفة"><svg><use href="#covers"/></svg>الأغلفة</button>
+        <button id="spine" aria-pressed="false" title="عرض الكعوب"><svg><use href="#spines"/></svg>الكعوب</button>
+      </div>
+    </div>
+    <form id="filters" role="search" hidden>
+      <label class="query"><svg><use href="#lens"/></svg>
+        <input id="query" type="search" aria-label="البحث في الكتب والمؤلفين" placeholder="ابحث عن كتاب أو مؤلف…" maxlength="300">
+      </label>
+      <select id="category" aria-label="التصنيف"><option value="">كل التصنيفات</option></select>
+      <select id="license" aria-label="الترخيص"><option value="">كل التراخيص</option></select>
+      <select id="sort" aria-label="ترتيب الكتب داخل الرف">
+        <option value="recent">الأحدث قراءةً</option><option value="title">عنوان الكتاب</option>
+        <option value="author">اسم المؤلف</option><option value="longest">الأطول أولًا</option>
+        <option value="shortest">الأقصر أولًا</option>
+      </select>
+    </form>
+    <div id="cabinet" hidden></div>
+    <div id="notice" hidden>
+      <p></p><button id="reset" hidden>مسح الفلاتر</button><button id="retry" hidden>إعادة المحاولة</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>
