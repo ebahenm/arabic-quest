@@ -1,4 +1,4 @@
-// Confirm that reading moves only the daily position and journey streak, never cash records.
+// Test reader authorization, private state, journey progress and isolation from cash records.
 package com.arabicquest;
 
 import com.arabicquest.model.LibraryBook.*;
@@ -7,6 +7,9 @@ import com.arabicquest.model.User;
 import com.arabicquest.repository.LibraryBookRepository;
 import com.arabicquest.repository.UserRepository;
 import com.arabicquest.service.*;
+import jakarta.servlet.http.Cookie;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,13 +20,18 @@ import java.util.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:library_l1;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
         "ADMIN_SECRET_PATH=library-test-hq", "JWT_SECRET=${random.uuid}", "LIBRARY_PUBLIC_MODE=false"
 })
+@AutoConfigureMockMvc
 @Transactional
 class LibraryPersistenceTest {
+    @Autowired MockMvc mvc;
+    @Autowired JwtService jwt;
     @Autowired LibraryCatalogService catalog;
     @Autowired LibraryReadingService reading;
     @Autowired LibraryBookRepository books;
@@ -56,6 +64,77 @@ class LibraryPersistenceTest {
             assertThat(db.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE student_id=?",
                     Long.class, student.getId())).as(table).isZero();
         }
+    }
+
+    @Test
+    void readerSearchesIndexAndResumesIndependentlyOfChapterHighWaterMark() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        Cookie reader = session(account(Role.ROLE_STUDENT));
+        var evidence = new License(LicenseType.PUBLIC_DOMAIN, "https://example.org/test", "Original", true);
+        UUID id = catalog.importDraft(admin, new Metadata("كتاب", "مؤلف", "علم"), evidence,
+                "book.md", "## الأول\n\nالعلم\n\n## الثاني\n\nالحكمة".getBytes(UTF_8));
+        catalog.publish(admin, id, evidence);
+        String path = "/api/library/books/" + id;
+        when(objects.read(id + "/index.json")).thenReturn("{\"الحكمه\":[2]}");
+        when(objects.read(id + "/2.html")).thenReturn("<p>الحكمة</p>");
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path + "/search").param("q", "الحِكمة").cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(2));
+        verify(objects, never()).read(endsWith(".html"));
+        mvc.perform(get(path + "/chunks/2").cookie(reader)).andExpect(jsonPath("$.html").value("<p>الحكمة</p>"));
+        for (double fraction : List.of(.85, .25)) {
+            mvc.perform(put(path + "/progress").cookie(reader).contentType("application/json")
+                    .content("{\"chunkId\":2,\"pageFraction\":" + fraction + "}")).andExpect(status().isOk());
+        }
+        mvc.perform(get(path).cookie(reader)).andExpect(jsonPath("$.signedIn").value(true))
+                .andExpect(jsonPath("$.chapters.length()").value(2))
+                .andExpect(jsonPath("$.resume.chunkId").value(2)).andExpect(jsonPath("$.resume.pageFraction").value(.25))
+                .andExpect(jsonPath("$.completion['1']").doesNotExist()).andExpect(jsonPath("$.completion['2']").value(.85));
+        mvc.perform(get(path).cookie(session(admin))).andExpect(jsonPath("$.resume").doesNotExist());
+        mvc.perform(put(path + "/progress").cookie(reader).contentType("application/json")
+                .content("{\"chunkId\":2,\"pageFraction\":1.5}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void bookmarksArePrivateAndIdempotent() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        Cookie reader = session(account(Role.ROLE_STUDENT));
+        var evidence = new License(LicenseType.PUBLIC_DOMAIN, "https://example.org/test", "Original", true);
+        UUID id = catalog.importDraft(admin, new Metadata("كتاب", "مؤلف", "علم"), evidence,
+                "book.md", "العلم".getBytes(UTF_8));
+        catalog.publish(admin, id, evidence);
+        String path = "/api/library/books/" + id;
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(path + "/bookmarks").cookie(reader).contentType("application/json")
+                    .content("{\"chunkId\":1,\"pageFraction\":0.5}")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1));
+        }
+        Long key = db.queryForObject("SELECT id FROM library_bookmark WHERE book_id=?", Long.class, id.toString());
+        String url = path + "/bookmarks/" + key;
+        mvc.perform(delete(url).cookie(session(admin)).header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(path).cookie(reader)).andExpect(jsonPath("$.bookmarks[0].pageFraction").value(.5));
+        mvc.perform(delete(url).cookie(reader).header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void privateChunksAndBookmarksStayWithOwner() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        Cookie other = session(account(Role.ROLE_STUDENT));
+        var license = new License(LicenseType.PRIVATE_PERSONAL_ONLY, null, null, false);
+        UUID id = catalog.importDraft(admin, new Metadata("كتاب", "مؤلف", "علم"), license,
+                "book.md", "العلم".getBytes(UTF_8));
+        String path = "/api/library/books/" + id;
+        mvc.perform(get(path).cookie(session(admin))).andExpect(status().isOk());
+        mvc.perform(get(path + "/chunks/1").cookie(other)).andExpect(status().isForbidden());
+        mvc.perform(put(path + "/bookmarks").cookie(other).contentType("application/json")
+                .content("{\"chunkId\":1,\"pageFraction\":0.5}")).andExpect(status().isForbidden());
+        verify(objects, never()).read(anyString());
+    }
+
+    private Cookie session(User user) {
+        return new Cookie(JwtService.AUTH_COOKIE_NAME, jwt.generateToken(user));
     }
 
     private User account(Role role) {
