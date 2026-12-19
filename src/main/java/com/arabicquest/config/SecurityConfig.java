@@ -163,7 +163,8 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> {
                 if (environment.getProperty("LIBRARY_PUBLIC_MODE", Boolean.class, false)) {
-                    auth.requestMatchers(org.springframework.http.HttpMethod.GET, "/library/**", "/api/library/books/**").permitAll();
+                    auth.requestMatchers(org.springframework.http.HttpMethod.GET,
+                            "/library/**", "/api/library/books", "/api/library/books/**").permitAll();
                 }
                 auth.requestMatchers(
                     "/",

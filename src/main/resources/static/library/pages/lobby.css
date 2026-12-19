@@ -1,0 +1,114 @@
+/* Ivory reading room, teal reading desk, progress ring and responsive catalog controls. */
+@font-face{font-family:Amiri;src:url(../fonts/amiri.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Amiri;src:url(/fonts/amiri-arabic-700.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Cairo;src:url(/fonts/cairo-arabic.woff2) format('woff2');font-display:swap}
+:root{--pine:#103f36;--brass:#eac479;--ink:#1f362f;--line:#d4c7ae;--ivory:#fffdf6}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#fffdf7,transparent 75%),#f2ede1;
+ color:var(--ink);font:15px/1.65 Cairo,Arial,sans-serif;min-height:100vh}
+[hidden]{display:none!important}
+.wrap{width:min(92%,1170px);margin-inline:auto}
+main{padding:26px 0 60px}
+svg:not(.symbols,.rosette,.tooling){width:20px;height:20px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.symbols{position:absolute}
+h1,h2,h3,p{margin:0}
+h1,h2,.brand{font:700 34px/1.3 Amiri,serif}
+a,button,summary,select{cursor:pointer}
+button,a,input,select{font:inherit;color:inherit}
+a{text-decoration:none}
+button{border:0;background:transparent}
+:focus-visible{outline:3px solid #b3771f;outline-offset:4px}
+.mast .wrap,.brand,.mast a,.kicker,.actions,#read,.streak,#medals,.sectionTitle,.modes,.modes button,.query{display:flex;align-items:center;gap:10px}
+.mast{border-bottom:1px solid var(--line);background:#fffdf7}
+.mast .wrap{min-height:74px;gap:22px}
+.brand{color:var(--pine);font-size:30px}
+.brand svg:not(.symbols){width:36px;height:36px;color:#966622}
+.mast i{width:1px;height:28px;background:var(--line)}
+.mast h1{font-size:28px}
+.mast a{margin-inline-start:auto;font-size:14px;font-weight:bold}
+.mast a:hover{text-decoration:underline}
+#desk{
+ position:relative;isolation:isolate;display:flex;align-items:center;gap:4%;padding:23px 5%;border-radius:16px;
+ background:radial-gradient(ellipse at 75% 0,#245f50,transparent 70%),linear-gradient(100deg,#092e28,#123e36 54%,#082b27);
+ box-shadow:0 7px 15px #13362924,inset 0 0 0 1px #04372b;color:#fffaf0;
+}
+#desk::before{position:absolute;content:"";inset:7px;border-radius:11px;border:1px solid #d6b66e77;z-index:-1}
+#desk::after{position:absolute;content:"";inset:0;opacity:.18;z-index:-2;border-radius:inherit;
+ background-image:url("data:image/svg+xml,%3Csvg width='76' height='76' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M38 0 49 11H65V27L76 38 65 49V65H49L38 76 27 65H11V49L0 38 11 27V11H27Z M0 11 11 0M65 0 76 11M76 65 65 76M11 76 0 65 M11 27 38 0 65 27 76 38 38 76 0 38Z' stroke='%23f2d695' fill='none' stroke-width='.8'/%3E%3C/svg%3E");
+ mask-image:linear-gradient(90deg,#000,transparent 32%,transparent 60%,#000)}
+#preview{width:130px;flex:none;perspective:680px;margin:3px 1%}
+#preview .binding{transform:rotateZ(7deg) rotateY(-12deg);box-shadow:-3px 1px #d1bb90,-6px 2px #614222,-12px 14px 15px #03181099}
+#preview>.rosette{color:var(--brass);width:100%}
+.intro{flex:1;min-width:0;overflow-wrap:anywhere}
+.kicker,#journey svg{color:var(--brass)}
+.intro h2{font-size:clamp(29px,3.4vw,44px);margin:8px 0 2px;line-height:1.34}
+.intro p{color:#e1e6d7}
+.actions{gap:20px;margin-top:14px}
+#read{background:linear-gradient(#f2d699,#dfb567);color:#262d20;border-radius:9px;
+ padding:9px 20px;font-weight:bold;gap:18px;min-height:44px;box-shadow:0 2px 2px #061d17}
+#read:hover{background:#ffe6b1}
+#completion{width:48px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:bold 13px Arial;
+ background:radial-gradient(closest-side,#123c32 82%,transparent 84%),conic-gradient(var(--brass) var(--progress),#ffffff30 0)}
+#journey{width:24%;border-inline-start:1px solid #dfce9e55;padding-inline-start:4%;min-width:205px}
+.streak{white-space:nowrap}
+.streak b{font-size:24px;margin-inline-start:auto;color:#ffe4ab}
+.streak svg:not(.symbols){height:26px;width:26px}
+#medals{gap:6px;margin-top:10px}
+#medals .rosette{width:20%;max-width:35px;opacity:.46;color:#c9d1c8;stroke-width:2.4}
+#medals .earned{opacity:1;color:#ffda83;fill:#9a5b1c}
+details{margin-top:12px;font-size:14px}
+summary span{float:left;direction:ltr}
+#badges{padding:0;list-style:none;font-size:13px}
+#badges li{text-align:left}
+.sectionTitle{margin:31px 0 15px;gap:14px}
+.sectionTitle h2{font-size:31px}
+#count{color:#65553d;font-size:14px}
+.modes{margin-inline-start:auto;background:#e6dfd0;padding:4px;gap:0;border-radius:11px}
+.modes button{padding:6px 15px;min-height:39px;font-size:14px;border-radius:8px}
+.modes [aria-pressed=true]{background:var(--pine);color:var(--ivory)}
+#filters{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:12px;margin-bottom:21px}
+.query,select{border:1px solid #cfc4ad;border-radius:9px;background:var(--ivory);padding:8px 12px;min-height:47px;min-width:0}
+.query input{width:100%;background:none;border:none;min-width:0}
+.query input:focus{outline:none}
+.query:focus-within{outline:2px solid var(--pine)}
+#notice{text-align:center;padding:34px 12px;border:1px dashed #b8a783;border-radius:12px}
+#notice button{color:var(--pine);font-weight:bold;text-decoration:underline;padding:12px}
+@media(max-width:900px){
+ #filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .query{grid-column:1/-1}
+ #desk{flex-wrap:wrap;row-gap:22px}
+ #journey{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;width:100%;
+  border-inline:0;border-top:1px solid #dfce9e55;padding:10px 0 0}
+ #journey details,#medals{margin:0}
+ #tally{margin-right:10px}
+ #medals{width:25%}
+}
+@media(max-width:640px){
+ .wrap{width:94%}
+ main{padding-top:14px}
+ .mast .wrap,.mast a,.brand{gap:7px}
+ .mast .wrap{min-height:58px}
+ .brand,.mast h1{font-size:22px}
+ .brand svg:not(.symbols){height:26px;width:26px}
+ .mast a,.kicker,.intro p,#journey,.modes button,#count,select{font-size:13px}
+ #desk{padding:21px 17px 17px;column-gap:6%;row-gap:15px}
+ #preview{width:29%;margin:2px}
+ .intro h2{font-size:25px;line-height:1.5}
+ .actions{gap:11px;margin-top:11px}
+ #read{padding:7px 12px;font-size:13px;gap:5px}
+ #completion{width:39px;font-size:12px;flex:none}
+ #journey{gap:4px}
+ #medals{display:none}
+ .sectionTitle{gap:6px;flex-wrap:wrap;margin:23px 0 12px}
+ .sectionTitle h2{font-size:23px}
+ .modes button{padding:6px 10px;gap:4px}
+ .modes button svg:not(.symbols){height:16px;width:16px}
+ #filters{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+ #category{grid-column:1/-1}
+ select{padding:5px}
+}
+@media(max-width:380px){
+ .modes button svg{display:none}
+ .modes button{padding-inline:8px}
+ #read svg{display:none}
+}

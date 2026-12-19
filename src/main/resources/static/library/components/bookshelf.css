@@ -1,0 +1,57 @@
+/* Walnut cabinet with amber downlights, brass nameplates and a ledge beneath every wrapped row. */
+#cabinet{
+ --timber:repeating-linear-gradient(1deg,#ffc1670e 0 1px,transparent 1px 4px,#210a0338 5px,transparent 7px 9px),
+  linear-gradient(100deg,#48200f,#955331 20%,#673019 53%,#a7653a 76%,#4a230f);
+ --grain:url("data:image/svg+xml,%3Csvg width='410' height='220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .39' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0H410V220H0z' opacity='.4' filter='url(%23w)'/%3E%3C/svg%3E");
+ padding:8px 16px 14px;background:var(--grain),var(--timber);background-blend-mode:soft-light,normal;
+ border:2px solid #3e2012;border-radius:12px 12px 6px 6px;
+ box-shadow:inset 0 3px 2px #ffdda769,inset 0 -4px 2px #180802a6,0 12px 24px #43230d33;
+}
+#cabinet section{text-align:center;padding-top:7px}
+#cabinet h3{
+ width:fit-content;max-width:95%;margin:0 auto 10px;position:relative;padding:3px 33px;
+ color:#42250c;font-size:16px;line-height:1.65;overflow-wrap:anywhere;
+ background:linear-gradient(112deg,#b37c35,#f7da94 33%,#e5b760 65%,#f6d688 80%,#af762c);
+ border:1px solid #6b3713;border-radius:5px;outline:1px solid #87531ea6;outline-offset:-4px;
+ text-shadow:0 1px 0 #fff6bd;box-shadow:0 2px 4px #230e06ad,inset 0 1px 1px #fff5ca;
+}
+#cabinet h3::before,#cabinet h3::after{content:"";position:absolute;top:calc(50% - 3px);left:13px;
+ width:6px;height:6px;border-radius:50%;background:linear-gradient(40deg,#6a3817,#ffe5a1);box-shadow:0 1px 1px #563313}
+#cabinet h3::after{left:auto;right:13px}
+.row{
+ --pitch:291px;--book:148px;display:flex;flex-wrap:wrap;justify-content:center;align-items:end;
+ column-gap:clamp(20px,3vw,44px);padding-inline:20px;border-radius:3px;
+ background:
+ linear-gradient(0deg,#2d1009 0,#844120 3px,#aa6437 10px,#67331e 12px,#dfa05f 14px,#8a4d2a 16px,#4e2415 34px,transparent 35px),
+ linear-gradient(0deg,#120401d9 33px,transparent 76px,transparent 80%,#160602de),
+ radial-gradient(ellipse at 50% 0,#ffb55885,transparent 72%),
+ repeating-linear-gradient(89deg,#32150938 0 2px,transparent 3px 95px,#ffad5e12 96px 97px),
+ linear-gradient(90deg,#2c1109,#66341b 14%,#4c2111 83%,#2d1107);
+ background-size:100% var(--pitch);
+ box-shadow:inset 0 7px 12px #230c08aa,inset 0 0 30px #140604ba,0 1px 0 #ffbe8099;
+}
+.row a{position:relative;display:flex;align-items:end;height:var(--pitch);width:var(--book);padding-bottom:24px;
+ text-decoration:none;isolation:isolate}
+.row a::before{content:"";position:absolute;right:-10%;bottom:13px;width:120%;height:22px;z-index:-1;
+ background:radial-gradient(ellipse,#120603 10%,transparent 72%)}
+.row a:focus-visible{outline-offset:-1px;outline-color:#ffe1a4}
+.row.spines{--pitch:302px;column-gap:5px}
+.row.emptyShelf{--pitch:218px;align-items:center;min-height:var(--pitch);flex-wrap:nowrap;color:#ffdf9f;
+ font:24px/1.65 Amiri,serif;text-shadow:1px 2px 3px #1a0804;padding-bottom:25px}
+.emptyShelf p{max-width:19em}
+.emptyShelf .rosette{width:min(12vw,85px);flex:none;opacity:.68}
+.spines a{width:auto}
+.ribbon{position:absolute;top:calc(100% - var(--book) * 1.4625 - 26px);right:12%;direction:ltr;
+ padding-top:4px;width:29px;height:39px;text-align:center;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);
+ font:bold 12px/1.4 Arial;color:#fff4c6;background:linear-gradient(90deg,#7e1c28,#bc3940,#7a1927)}
+.spines .ribbon{top:auto;bottom:17px;height:24px;right:50%;transform:translateX(50%);font-size:10px}
+@media(prefers-reduced-motion:no-preference){
+ .row a{transition:transform .22s ease-out}
+ .row a:hover,.row a:focus-visible{transform:translateY(-10px)}
+}
+@media(max-width:660px){
+ #cabinet{padding:5px 7px 9px}
+ .row{--book:clamp(115px,36vw,144px);--pitch:calc(var(--book) * 1.4625 + 64px);column-gap:18px;padding-inline:8px}
+ #cabinet h3{font-size:14px}
+ .row.emptyShelf{font-size:19px}
+}

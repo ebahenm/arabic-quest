@@ -6,7 +6,7 @@ Work one phase per branch. Wait for green CI and explicit instructions before th
 - [x] L1 · `feature/library-l1` — backend implementation ready for review. Check the PR for the latest CI result.
 - [x] L2a · `feature/library-l2a` — reader, Arabic typography, pagination, progress, bookmarks, TOC and search.
 - [x] L2b · `feature/library-l2b` — page turns, spreads, highlights, notes and detached anchors.
-- [ ] L3 · `feature/library-l3` — bookshelf, generated covers, filters and continue reading.
+- [x] L3 · `feature/library-l3` — bookshelf, generated covers, filters and continue reading.
 - [ ] L4 · `feature/library-l4` — admin editor, uploads, publication controls and aggregate counts.
 - [ ] L5 · `feature/library-l5` — offline sync, accessibility and operator guide.
 
@@ -37,4 +37,11 @@ Local verification passed all 154 tests in one `mvn clean test` run, including n
 - [x] Select text within one chunk to add a private note. Tap the highlight to edit, or open the pencil drawer. Quote, prefix, suffix and chunk ID are stored in the existing highlight table. No offsets or schema changes.
 - [x] Only loaded chapters are matched. Opening a note from another chapter loads it first. Missing or ambiguous quotes remain editable in the drawer as detached notes. No background full-book scan.
 - [x] Run `node --test src/test/js/library-anchors.test.mjs` for repeated quotes, tashkeel, edits and ambiguity. Headless Chrome with a synthetic book covered overlapping selections, removal of the source passage, odd spreads, reduced motion and opt-in audio.
-- [ ] Wait for approval before L3. Keep reader URLs, private annotations, licensing checks and the zero-cash policy intact.
+
+## L3 handoff
+
+- [x] Stacked on [L2b #50](https://github.com/ebahenm/arabic-quest/pull/50). Open `/library/index.html` from the student journey or return from the reader using the library emblem.
+- [x] `GET /api/library/books` lists readable published editions and the current owner's private editions. Unpublished editorial drafts stay hidden. No book bodies or annotations are loaded. Progress is weighted by chapter word count. Resume opens the most recently read unfinished book.
+- [x] Signed-in readers see streak and badge information from the existing journey API. No new cash, streak or schema logic. Public mode remains off by default.
+- [x] Chrome with synthetic metadata at widths 360, 390, 430, 880 and 1280 verified covers, spines, Arabic search, filters, sorting and resume links. No external images. No demonstration books were added to the catalog.
+- [ ] Wait for approval before L4. Reuse `components/cover.js` and `components/cover.css` in the admin preview. Only add editions with verified rights. Keep personal books owner-only.
