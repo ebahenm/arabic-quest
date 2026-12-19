@@ -24,6 +24,7 @@ public class StudentJourneyService {
 
     private final PlaylistRepository playlistRepo;
     private final StudentCourseEnrollmentRepository enrollments;
+    private final LibraryProgressRepository reading;
     private final EpisodeRepository episodeRepo;
     private final QuizAttemptRepository attemptRepo;
     private final WatchSessionRepository watchRepo;
@@ -38,7 +39,9 @@ public class StudentJourneyService {
             QuizAttemptRepository attemptRepo, WatchSessionRepository watchRepo,
             StudentFavoriteEpisodeRepository favoriteRepo, StudentGoalProfileRepository goalRepo,
             StudentBadgeAwardRepository badgeRepo, StudentEpisodeNoteRepository noteRepo,
-            QuestionRepository questionRepo, StudentCourseEnrollmentRepository enrollments) {
+            QuestionRepository questionRepo, StudentCourseEnrollmentRepository enrollments,
+            LibraryProgressRepository reading) {
+        this.reading = reading;
         this.enrollments = enrollments;
         this.playlistRepo = playlistRepo;
         this.episodeRepo = episodeRepo;
@@ -115,7 +118,7 @@ public class StudentJourneyService {
         }
 
         // 3. Passed episodes timeline + weekly count + streak days
-        Set<LocalDate> activeDates = new HashSet<>();
+        Set<LocalDate> activeDates = new HashSet<>(reading.activeDays(studentId));
         LocalDate weekStart = LocalDate.now().minusDays(6);
         Set<Long> weeklyPassedEpIds = new HashSet<>();
         List<Map<String, Object>> passedTimeline = new ArrayList<>();
