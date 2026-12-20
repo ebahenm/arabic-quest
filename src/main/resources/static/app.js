@@ -894,6 +894,7 @@ function openEpisodeInternal(ep) {
 
     currentEpisode = ep;
     if (window.StudentCaptions) window.StudentCaptions.setEpisode(ep.id);
+    window.ExternalWatch?.select(ep);
     document.getElementById('current-episode-title').textContent = ep.title;
 
     if (ep.watchStatus) {
@@ -1057,7 +1058,7 @@ function buildPlayerFromPending() {
         rel: 0,
         cc_lang_pref: 'en',
         hl: 'en',
-        fs: 0,
+        fs: 1,
         origin: window.location.origin
     };
     if (startSeconds > 0) {

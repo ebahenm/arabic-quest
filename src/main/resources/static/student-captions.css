@@ -156,6 +156,25 @@ body.student-captions-expanded #student-caption-display {
 
 .student-caption-status:empty { display: none; }
 .student-caption-expand { margin-inline-start: auto; border-color: #5eead4; }
+
+#btn-yt-external-link {
+    padding: .25rem .4rem;
+    background: transparent;
+    box-shadow: none;
+    color: #93c5fd;
+    font-size: .8rem;
+    text-decoration: underline;
+}
+.external-request {
+    margin-block: .5rem;
+    padding: .5rem .7rem;
+    border-radius: .6rem;
+    border: 1px solid #5eead4;
+    color: #ccfbf1;
+    background: #134e4a;
+    cursor: pointer;
+}
+.external-status, .fullscreen-tip { color: #99f6e4; font-size: .82rem; }
 .continue-link { background: transparent; border: 0; text-align: start; cursor: pointer; padding: 0; }
 #aq-saved-position-bar:not([hidden]) {
     display: flex;

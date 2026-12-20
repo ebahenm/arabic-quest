@@ -2,6 +2,7 @@
 (function () {
     'use strict';
     const libraryModule = new URL('./library-admin.js', document.currentScript.src).href;
+    const unlockModule = new URL('./unlock-requests.js', document.currentScript.src).href;
 
     function el(tag, cls, text) {
         const n = document.createElement(tag);
@@ -113,6 +114,7 @@
         card.appendChild(grid);
         homePanel.appendChild(card);
         import(libraryModule).then(module => module.mountLibrary(homePanel));
+        import(unlockModule).then(module => module.mountRequests(homePanel));
 
         overviewPanel.parentNode.insertBefore(homePanel, overviewPanel);
         window.addEventListener('admin:tab-changed', (e) => {

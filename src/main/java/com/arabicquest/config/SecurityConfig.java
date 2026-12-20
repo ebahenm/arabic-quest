@@ -190,6 +190,7 @@ public class SecurityConfig {
                     "/mobile.css",
                     "/app.js",
                     "/student-captions.js",
+                    "/components/player-fullscreen.js", "/pages/external-watch.js", "/data/unlock-api.js",
                     "/student-wallet.js",
                     "/quiz-empty-state.js",
                     "/mobile-episode-list.js",
