@@ -7,7 +7,7 @@ Work one phase per branch. Wait for green CI and explicit instructions before th
 - [x] L2a · `feature/library-l2a` — reader, Arabic typography, pagination, progress, bookmarks, TOC and search.
 - [x] L2b · `feature/library-l2b` — page turns, spreads, highlights, notes and detached anchors.
 - [x] L3 · `feature/library-l3` — bookshelf, generated covers, filters and continue reading.
-- [ ] L4 · `feature/library-l4` — admin editor, uploads, publication controls and aggregate counts.
+- [x] L4 · `feature/library-l4` — admin editor, uploads, publication controls and aggregate counts.
 - [ ] L5 · `feature/library-l5` — offline sync, accessibility and operator guide.
 
 Keep public mode off by default. Do not bundle any edition until its exact source and reuse rights have been checked.
@@ -44,4 +44,12 @@ Local verification passed all 154 tests in one `mvn clean test` run, including n
 - [x] `GET /api/library/books` lists readable published editions and the current owner's private editions. Unpublished editorial drafts stay hidden. No book bodies or annotations are loaded. Progress is weighted by chapter word count. Resume opens the most recently read unfinished book.
 - [x] Signed-in readers see streak and badge information from the existing journey API. No new cash, streak or schema logic. Public mode remains off by default.
 - [x] Chrome with synthetic metadata at widths 360, 390, 430, 880 and 1280 verified covers, spines, Arabic search, filters, sorting and resume links. No external images. No demonstration books were added to the catalog.
-- [ ] Wait for approval before L4. Reuse `components/cover.js` and `components/cover.css` in the admin preview. Only add editions with verified rights. Keep personal books owner-only.
+
+## L4 handoff
+
+- [x] Based on `main` at `7774625` after #48–51 merged. Expand House of Wisdom on Admin Home. The editor reuses the shelf cover generator and the authenticated admin API helper.
+- [x] Configure the four S3 settings listed in L1 for uploads. Without them the editor explains why file selection is disabled. The application multipart limits are 16 MiB per file and 17 MiB per request.
+- [x] Preview EPUB, HTML or Markdown to see removed tags, chapter and chunk counts and a plain-text sample. Saving a new draft processes the file again. No preview body is saved to PostgreSQL.
+- [x] Only owners can edit drafts. Personal editions stay locked. Publishing requires the saved license type, source URL and edition note plus an explicit verification of that edition. Published editions are read-only.
+- [x] Counts include distinct readers active over the last 30 calendar days. The chapter ranking includes only published books and aggregate highlight counts. No private notes or quotes appear.
+- [ ] Wait for approval before L5. Verify live S3 and Neon separately with an authorized test edition.
