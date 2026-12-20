@@ -72,10 +72,13 @@ Test on a Samsung Android phone (Samsung Internet / Chrome) and an iPhone (Safar
 
 ## 9. Student English Captions & Expand Mode
 At `360×800`, `390×844`, and `430×932`, open an unlocked episode with translated captions:
-- [ ] Confirm `EN Captions: Off` is shown under the player and the player has no native fullscreen button.
+- [ ] On Android Chrome, Samsung Internet and iPhone Safari, check for YouTube's native fullscreen button and `EN Captions: Off`. Record any device restrictions.
+- [ ] On each device enter YouTube native fullscreen, play continuously for 30 seconds, then exit. Compare server-verified watch seconds before and after and inspect heartbeat requests. Record whether the counter kept rising, stalled or showed a warning. Verify playback and captions resume inline.
 - [ ] Turn captions on. Confirm only the current 10-minute window loads, the caption text stays within two high-contrast lines, and `Machine-translated` is visible.
 - [ ] Play across the 09:00 mark. Confirm the next window is fetched about one minute before the current window ends; pause and seek in both directions to confirm text follows the YouTube playback time.
 - [ ] Turn captions off and reload. Confirm Off/On preference persists and no caption window is fetched while Off.
 - [ ] With an episode that has no English captions, confirm `Request English captions` appears. Tap it once and confirm it records a request without starting translation or changing watch progress.
-- [ ] Enter `Expand`. Confirm the player and caption bar fill the available screen, the bar remains visible, and `Close` exits the mode; press Escape on desktop to close it.
+- [ ] Use `Expand with captions` on each device. Rotate both ways during playback. Verify visible video, synced captions, advancing heartbeats and reachable Close. Test desktop Escape and system fullscreen exit.
+- [ ] On iPhone without element fullscreen, check CSS expansion, a one-time Home Screen tip and reopening from the Home Screen icon.
+- [ ] Open on YouTube and return. External playback earns no credit. Request an unlock twice, check one pending entry on Admin Home, dismiss and resubmit. Approve and check quiz access with unchanged watch seconds and rewards.
 - [ ] While expanded and playing, rotate portrait ↔ landscape. Confirm no page overflow, the player resizes, and the caption bar remains visible and easy to close.

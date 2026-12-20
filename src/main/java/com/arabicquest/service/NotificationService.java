@@ -52,6 +52,13 @@ public class NotificationService {
         this.notificationExecutor = notificationExecutor;
     }
 
+    // A teacher decision belongs in the in-app inbox, in the same transaction as the request.
+    public void unlockRequested(Long student, String username, Long episode, String title, long requestId) {
+        eventRepository.save(new NotificationEvent("UNLOCK_REQUEST", student, username, episode, title,
+                sanitizeLine(username + " requested a quiz unlock for " + title + ". Review on Admin Home.", 480),
+                serializeSafePayload(Map.of("requestId", requestId))));
+    }
+
     @EventListener
     public void onAdminTriggerEvent(AdminTriggerEvent trigger) {
         publishAsync(trigger);

@@ -1,4 +1,4 @@
-// Adds windowed English captions and a CSS-based expanded player for students.
+// Adds windowed English captions and expanded playback for students.
 (function () {
     'use strict';
 
@@ -193,7 +193,7 @@
         state.ui.display.hidden = true;
         state.ui.request.hidden = true;
         state.ui.status.textContent = '';
-        closeExpanded(false);
+        state.ui?.fullscreen.close(false);
     }
     function setPlayer(player) {
         state.player = player || null;
@@ -203,20 +203,6 @@
     function setPlaying(playing) {
         state.playing = Boolean(playing);
         updateTimer();
-    }
-    function closeExpanded(returnFocus) {
-        const wasExpanded = document.body.classList.contains('student-captions-expanded');
-        document.body.classList.remove('student-captions-expanded');
-        if (state.ui) {
-            state.ui.expand.textContent = 'Expand';
-            state.ui.expand.setAttribute('aria-expanded', 'false');
-            if (wasExpanded && returnFocus) state.ui.expand.focus();
-        }
-    }
-    function toggleExpanded() {
-        const expanded = document.body.classList.toggle('student-captions-expanded');
-        state.ui.expand.textContent = expanded ? 'Close' : 'Expand';
-        state.ui.expand.setAttribute('aria-expanded', String(expanded));
     }
     function requestCaptions() {
         state.ui.request.disabled = true;
@@ -257,7 +243,7 @@
         const machineLabel = document.createElement('span');
         machineLabel.className = 'student-caption-machine-label';
         machineLabel.textContent = 'Machine-translated';
-        const expand = makeButton('Expand', 'student-caption-expand');
+        const expand = makeButton('Expand with captions', 'student-caption-expand');
         expand.setAttribute('aria-expanded', 'false');
         const request = makeButton('Request English captions', 'student-caption-request');
         request.hidden = true;
@@ -283,11 +269,8 @@
         state.ui = { panel: panel, toggle: toggle, expand: expand, request: request, display: display, captionText: captionText, status: status };
 
         toggle.addEventListener('click', function () { setEnabled(!state.enabled); });
-        expand.addEventListener('click', toggleExpanded);
+        state.ui.fullscreen = window.PlayerFullscreen.bind(document, expand, panel);
         request.addEventListener('click', requestCaptions);
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') closeExpanded(true);
-        });
         if (state.enabled) updateTimer();
     }
 
