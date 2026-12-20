@@ -4,7 +4,7 @@
 @font-face{font-family:Cairo;src:url(/fonts/cairo-arabic.woff2) format('woff2');font-display:swap}
 [data-theme=paper]{--desk:#efeee6;--paper:#fffdf5;--ink:#202f29;--muted:#56655b;--gold:#9c742d;--accent:#175c4d;--invert:white}
 [data-theme=sepia]{--desk:#e2cba6;--paper:#f9e9cc;--ink:#452e21;--muted:#71503c;--gold:#95601c;--accent:#884321;--invert:white}
-[data-theme=parchment]{--desk:#b49b68;--paper:#ead4a3;--ink:#352618;--muted:#654822;--gold:#82541c;--accent:#723520;--invert:white}
+[data-theme=parchment]{--desk:#b49b68;--paper:#ead4a3;--ink:#352618;--muted:#543719;--gold:#82541c;--accent:#532312;--invert:white}
 [data-theme=night]{--desk:#080908;--paper:#151513;--ink:#f0d5a3;--muted:#d0b788;--gold:#cf9f55;--accent:#f4c078;--invert:#211708;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:var(--desk);color:var(--ink);font:15px Cairo,Arial,sans-serif;
@@ -16,7 +16,14 @@ button,a,select,input{font:inherit;color:inherit;accent-color:var(--accent)}
 button,a{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
 button{min-width:44px;min-height:44px;background:none;border:none;border-radius:10px;padding:5px 10px}
 button:disabled{opacity:.36;cursor:default}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.skip{position:fixed;right:0;top:0;z-index:9;background:var(--paper);padding:10px;transform:translateY(-130%)}
+.skip:focus{transform:none}
+#offline{border:1px solid var(--muted);border-radius:10px;min-width:0}
+#offline p{margin:5px 0;color:var(--muted)}
+#offline label{margin:3px 0}
+#offline output{display:block;text-align:start}
+#themes button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 button:hover:enabled,button[aria-pressed=true],button[aria-current=true]{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
 #mark[aria-pressed=true] svg{fill:var(--accent)}
 .toolbar,nav,footer,.running,.footnote,.ornament,dialog header,.track,form,#themes,label,.entry{display:flex;align-items:center}

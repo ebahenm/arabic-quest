@@ -11,7 +11,7 @@ import java.util.*;
 public class LibraryShelfService {
     public record Entry(UUID id, String title, String author, String category, LicenseType licenseType,
                         long wordCount, int percent, boolean started) {}
-    public record Shelf(boolean signedIn, UUID resumeId, List<Entry> books) {}
+    public record Shelf(boolean signedIn, Long readerId, UUID resumeId, List<Entry> books) {}
 
     private final LibraryBookRepository books;
     private final LibraryAccess access;
@@ -34,6 +34,6 @@ public class LibraryShelfService {
             entries.add(new Entry(book.id(), metadata.title(), metadata.author(), metadata.category(),
                     book.license().licenseType(), row.words(), percent, row.started()));
         }
-        return new Shelf(reader != null, resume, entries);
+        return new Shelf(reader != null, reader == null ? null : reader.getId(), resume, entries);
     }
 }

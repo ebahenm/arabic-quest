@@ -23,36 +23,37 @@
   <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 5 16 12 9 19"/></symbol>
 </svg>
+<a class="skip" href="#pages">تخطَّ إلى النص · Skip to text</a>
 <header class="toolbar">
-  <a class="brand" href="./index.html" aria-label="الرجوع إلى رفوف بيت الحكمة"><svg><use href="#star"/></svg><span>بيت الحكمة</span></a>
-  <nav aria-label="أدوات القراءة">
-    <button data-panel="toc" title="الفهرس (T)" aria-label="الفهرس"><svg><use href="#contents"/></svg><span>الفهرس</span></button>
-    <button data-panel="search" title="بحث" aria-label="بحث في الكتاب"><svg><use href="#lens"/></svg></button>
-    <button data-panel="notes" hidden title="هوامشي" aria-label="التظليل والملاحظات"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5M4 15l5 5M14 20h7"/></svg></button>
-    <button id="mark" aria-label="حفظ علامة" aria-pressed="false" title="علامة مرجعية (B)"><svg><use href="#ribbon"/></svg></button>
-    <button data-panel="settings" class="type" title="إعدادات القراءة" aria-label="إعدادات القراءة">عـ<span>ع</span></button>
-    <button id="focus" aria-label="وضع التركيز" aria-pressed="false" title="التركيز (F)"><svg><use href="#expand"/></svg></button>
+  <a class="brand" href="./index.html" aria-label="الرجوع إلى رفوف بيت الحكمة · Back to shelves"><svg><use href="#star"/></svg><span>بيت الحكمة</span></a>
+  <nav aria-label="أدوات القراءة · Reading tools">
+    <button data-panel="toc" title="الفهرس (T)" aria-label="الفهرس · Contents"><svg><use href="#contents"/></svg><span>الفهرس</span></button>
+    <button data-panel="search" title="بحث" aria-label="بحث في الكتاب · Search book"><svg><use href="#lens"/></svg></button>
+    <button data-panel="notes" hidden title="هوامشي" aria-label="التظليل والملاحظات · Highlights and notes"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5M4 15l5 5M14 20h7"/></svg></button>
+    <button id="mark" aria-label="حفظ علامة · Bookmark" aria-pressed="false" title="علامة مرجعية (B)"><svg><use href="#ribbon"/></svg></button>
+    <button data-panel="settings" class="type" title="إعدادات القراءة" aria-label="إعدادات القراءة · Reading settings">عـ<span>ع</span></button>
+    <button id="focus" aria-label="وضع التركيز · Focus mode" aria-pressed="false" title="التركيز (F)"><svg><use href="#expand"/></svg></button>
   </nav>
 </header>
-<main>
+<main aria-label="القارئ · Reader">
   <div id="ribbonTab" hidden aria-hidden="true"></div>
-  <button id="corner" aria-label="اقلب الصفحة" disabled></button>
+  <button id="corner" aria-label="اقلب الصفحة · Turn page" disabled></button>
   <div class="running"><b id="bookTitle">بيت الحكمة</b><svg aria-hidden="true"><use href="#star"/></svg><span id="chapterTitle"></span></div>
   <div id="frame">
-    <article id="pages" tabindex="0" aria-label="صفحات الفصل"></article>
+    <article id="pages" tabindex="0" aria-label="صفحات الفصل · Chapter pages"></article>
     <div id="shade" aria-hidden="true"></div>
     <div id="message" role="status">جارٍ فتح الكتاب…</div>
   </div>
   <div class="footnote"><span id="remaining"></span><span id="sync" role="status"></span></div>
 </main>
 <button id="annotate" hidden>تظليل وإضافة ملاحظة</button>
-<footer>
-  <button id="prev" aria-label="الصفحة السابقة" disabled><svg><use href="#arrow"/></svg></button>
+<footer aria-label="تصفّح الفصل · Chapter navigation">
+  <button id="prev" aria-label="الصفحة السابقة · Previous page" disabled><svg><use href="#arrow"/></svg></button>
   <div class="track">
-    <input type="range" min="1" max="1" value="1" id="page" aria-label="صفحة الفصل" disabled>
+    <input type="range" min="1" max="1" value="1" id="page" aria-label="صفحة الفصل · Chapter page" disabled>
     <output for="page" id="number" dir="ltr" aria-live="polite">— / —</output>
   </div>
-  <button id="next" aria-label="الصفحة التالية" disabled><svg><use href="#arrow"/></svg></button>
+  <button id="next" aria-label="الصفحة التالية · Next page" disabled><svg><use href="#arrow"/></svg></button>
 </footer>
 <template id="opener">
   <div class="opener">
@@ -61,7 +62,7 @@
   </div>
 </template>
 <dialog id="drawer" aria-labelledby="panelTitle">
-  <header><h2 id="panelTitle"></h2><button id="close" aria-label="إغلاق">×</button></header>
+  <header><h2 id="panelTitle"></h2><button id="close" aria-label="إغلاق · Close">×</button></header>
   <section id="toc" hidden><div id="chapters"></div><h3>علاماتي المرجعية</h3><div id="marks"></div></section>
   <section id="notes" hidden>
     <form id="noteEditor" hidden>
@@ -81,11 +82,19 @@
     <div id="noteList"></div>
   </section>
   <section id="search" hidden>
-    <form><input id="query" type="search" maxlength="256" placeholder="اكتب كلمة أو أكثر" aria-label="كلمات البحث" required>
+    <form role="search" aria-label="بحث · In-book search"><input id="query" type="search" maxlength="256" placeholder="اكتب كلمة أو أكثر" aria-label="كلمات البحث · Search terms" required>
       <button>بحث</button></form>
     <div id="results" aria-live="polite"></div>
   </section>
   <section id="settings" hidden>
+    <fieldset id="offline" hidden>
+      <legend>القراءة دون اتصال · Offline reading</legend>
+      <label for="download">حفظ الكتاب دون اتصال <input id="download" type="checkbox" disabled
+        aria-label="حفظ الكتاب دون اتصال · Save book for offline" aria-describedby="storage privacy"></label>
+      <output id="storage" for="download" dir="ltr"></output>
+      <p id="connection" role="status"></p>
+      <p id="privacy">تُحفظ الفصول المفتوحة تلقائيًا على هذا الجهاز. ألغِ الحفظ لإزالة الفصول المخزّنة.</p>
+    </fieldset>
     <h3>لون الورق</h3>
     <div id="themes">
       <button data-theme="paper">ورقي</button><button data-theme="sepia">دافئ</button>

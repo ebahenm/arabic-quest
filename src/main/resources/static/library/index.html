@@ -22,6 +22,7 @@
   <symbol id="covers" viewBox="0 0 24 24"><path d="M3 4h7v16H3zm11 0h7v16h-7z"/></symbol>
   <symbol id="spines" viewBox="0 0 24 24"><path d="M3 4h4v16H3zm7 0h3v16h-3zm5 1 3-1 4 15-3 1z"/></symbol>
 </svg>
+<a class="skip" href="#shelfTitle">تخطَّ إلى الرفوف · Skip to shelves</a>
 <header class="mast">
   <div class="wrap">
     <div class="brand"><svg><use href="#library"/></svg>تراثُنا</div>
@@ -30,7 +31,8 @@
     <a href="/student">بوابة الطالب <svg><use href="#arrow"/></svg></a>
   </div>
 </header>
-<main class="wrap">
+<main class="wrap" aria-label="المكتبة · Library">
+  <p id="offlineShelf" role="status" hidden>دون اتصال · الفصول المخزّنة فقط · Offline chapters only</p>
   <section id="desk" aria-labelledby="heroTitle" hidden>
     <div id="preview" aria-hidden="true"></div>
     <div class="intro">
@@ -39,10 +41,10 @@
       <p id="author"></p>
       <div class="actions">
         <a id="read"><span></span><svg><use href="#arrow"/></svg></a>
-        <div id="completion" role="progressbar" aria-label="نسبة إنجاز الكتاب" hidden></div>
+        <div id="completion" role="progressbar" aria-label="نسبة إنجاز الكتاب · Completion" hidden></div>
       </div>
     </div>
-    <aside id="journey" aria-label="رحلتي" hidden>
+    <aside id="journey" aria-label="رحلتي · My journey" hidden>
       <div class="streak"><svg><use href="#flame"/></svg>أيام متتالية <b id="days"></b></div>
       <details>
         <summary>شاراتي <span id="tally"></span></summary>
@@ -53,20 +55,20 @@
   </section>
   <section aria-labelledby="shelfTitle">
     <div class="sectionTitle">
-      <h2 id="shelfTitle">رفوف المكتبة</h2>
+      <h2 id="shelfTitle" tabindex="-1">رفوف المكتبة</h2>
       <span id="count" role="status">جارٍ تحميل المكتبة…</span>
-      <div class="modes" role="group" aria-label="عرض الكتب" hidden>
-        <button id="front" aria-pressed="true" title="عرض الأغلفة"><svg><use href="#covers"/></svg>الأغلفة</button>
-        <button id="spine" aria-pressed="false" title="عرض الكعوب"><svg><use href="#spines"/></svg>الكعوب</button>
+      <div class="modes" role="group" aria-label="عرض الكتب · Book display" hidden>
+        <button id="front" aria-label="الأغلفة · Covers" aria-pressed="true" title="عرض الأغلفة"><svg><use href="#covers"/></svg>الأغلفة</button>
+        <button id="spine" aria-label="الكعوب · Spines" aria-pressed="false" title="عرض الكعوب"><svg><use href="#spines"/></svg>الكعوب</button>
       </div>
     </div>
-    <form id="filters" role="search" hidden>
+    <form id="filters" role="search" aria-label="البحث في المكتبة · Search library" hidden>
       <label class="query"><svg><use href="#lens"/></svg>
-        <input id="query" type="search" aria-label="البحث في الكتب والمؤلفين" placeholder="ابحث عن كتاب أو مؤلف…" maxlength="300">
+        <input id="query" type="search" aria-label="البحث في الكتب والمؤلفين · Search books and authors" placeholder="ابحث عن كتاب أو مؤلف…" maxlength="300">
       </label>
-      <select id="category" aria-label="التصنيف"><option value="">كل التصنيفات</option></select>
-      <select id="license" aria-label="الترخيص"><option value="">كل التراخيص</option></select>
-      <select id="sort" aria-label="ترتيب الكتب داخل الرف">
+      <select id="category" aria-label="التصنيف · Category"><option value="">كل التصنيفات</option></select>
+      <select id="license" aria-label="الترخيص · License"><option value="">كل التراخيص</option></select>
+      <select id="sort" aria-label="ترتيب الكتب داخل الرف · Sort within shelf">
         <option value="recent">الأحدث قراءةً</option><option value="title">عنوان الكتاب</option>
         <option value="author">اسم المؤلف</option><option value="longest">الأطول أولًا</option>
         <option value="shortest">الأقصر أولًا</option>
