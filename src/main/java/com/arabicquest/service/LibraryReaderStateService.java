@@ -31,10 +31,11 @@ public class LibraryReaderStateService {
     @Transactional(readOnly = true)
     public ReaderState open(User reader, UUID id) {
         var chapters = reading.chapters(reader, id);
-        var metadata = books.find(id).metadata();
-        if (reader == null) return new ReaderState(metadata, chapters, false, null, Map.of(), List.of(), List.of());
+        var book = books.find(id);
+        var type = book.license().licenseType();
+        if (reader == null) return new ReaderState(book.metadata(), chapters, false, null, type, null, Map.of(), List.of(), List.of());
         Long user = reader.getId();
-        return new ReaderState(metadata, chapters, true, state.latest(user, id),
+        return new ReaderState(book.metadata(), chapters, true, user, type, state.latest(user, id),
                 state.completion(user, id), state.bookmarks(user, id), highlights.list(user, id));
     }
 

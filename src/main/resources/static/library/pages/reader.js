@@ -4,6 +4,7 @@ import * as pages from '../components/pagination.js';
 import {setupDrawer} from '../components/drawer.js';
 import {setupSettings} from '../components/settings.js';
 import {setupNotes} from '../components/notes.js';
+import {offlineControls} from '../components/offline.js';
 import {setupBook, animateTurn} from '../components/book.js';
 
 const byId = id => document.getElementById(id);
@@ -43,6 +44,7 @@ function turn(page, persist = true, target = null) {
   slider.step = pages.spread;
   slider.max = pages.count - (pages.count - 1) % pages.spread;
   slider.value = pages.current + 1;
+  slider.setAttribute('aria-valuetext', byId('number').textContent);
   updateMark();
   if (persist) {
     // Keep the original fraction when restoring a saved place on a different screen.
@@ -104,7 +106,8 @@ async function navigate(index, position, last = false, direction = 0) {
     task.abort();
     loading = null;
     anchor = null;
-    message.textContent = 'تعذّر فتح الفصل. اختره مجددًا من الفهرس.';
+    message.textContent = navigator.onLine ? 'تعذّر فتح الفصل. اختره مجددًا من الفهرس.' :
+      'الفصل غير محفوظ. اختر فصلًا آخر أو أعد الاتصال. · Chapter unavailable offline.';
   }
 }
 
@@ -149,7 +152,8 @@ function bindControls(openContents) {
     arrowleft: next, arrowright: prev, b: mark, f: focus
   };
   document.addEventListener('keydown', event => {
-    if (byId('drawer').open || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (byId('drawer').open || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (event.target === slider && event.key.startsWith('Arrow')) return;
     const key = event.key.toLowerCase();
     if (key === 't') openContents();
     else if (key === 'escape' && document.body.classList.contains('focus')) focus.click();
@@ -176,6 +180,13 @@ async function start() {
     else sync.textContent = 'سجّل الدخول لحفظ موضعك';
     const open = setupDrawer(book, navigate, () => chapterIndex);
     if (book.signedIn) notes = setupNotes(book, open, navigate);
+    offlineControls(api.book, book);
+    window.addEventListener('library-refreshed', () => {
+      if (loading || !anchor) return;
+      notes?.repaint();
+      updateMark();
+      sync.textContent = 'تمت المزامنة';
+    });
     bindControls(() => open('toc'));
     new ResizeObserver(reflow).observe(byId('frame'));
     document.fonts.addEventListener('loadingdone', reflow);

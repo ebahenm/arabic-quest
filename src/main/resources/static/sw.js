@@ -1,4 +1,4 @@
-// Service worker: static-shell-only PWA cache (never caches /api/**), offline fallback page, and Web Push notifications.
+// Serve static portal and library shells offline, invalidate reader access on account changes and handle push.
 var SHELL_CACHE = 'turathtona-shell-v2';
 var SHELL_ASSETS = [
     '/offline.html',
@@ -21,15 +21,42 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
     event.waitUntil(
         caches.keys().then(function (keys) {
-            return Promise.all(keys.filter(function (k) { return k !== SHELL_CACHE; }).map(function (k) { return caches.delete(k); }));
+            return Promise.all(keys.filter(function (k) {
+                return k.startsWith('turathtona-shell-') && k !== SHELL_CACHE;
+            }).map(function (k) { return caches.delete(k); }));
         }).then(function () { return self.clients.claim(); })
     );
 });
 
 self.addEventListener('fetch', function (event) {
     var req = event.request;
-    if (req.method !== 'GET') return;
     var url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;
+    if (req.method === 'POST' && ['/api/auth/login','/api/auth/google','/api/auth/logout'].includes(url.pathname)) {
+        event.respondWith((async () => {
+            await caches.delete('library-access').catch(() => {});
+            const windows = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+            for (const client of windows) {
+                if (new URL(client.url).pathname.startsWith('/library/')) client.postMessage('library-lock');
+            }
+            return fetch(req);
+        })());
+        return;
+    }
+    if (req.method !== 'GET') return;
+    if (url.pathname.startsWith('/library/') || url.pathname.startsWith('/fonts/')) {
+        event.respondWith((async () => {
+            try {
+                const response = await fetch(req);
+                if (response.status === 401 || response.status === 403) await caches.delete('library-access');
+                return response;
+            } catch {
+                const cache = await caches.open('library-shell-v1');
+                return (await cache.match(url.pathname)) || Response.error();
+            }
+        })());
+        return;
+    }
     // NEVER cache API requests or admin routes
     if (url.origin !== self.location.origin || url.pathname.indexOf('/api/') === 0) {
         return;

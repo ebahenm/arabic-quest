@@ -17,7 +17,10 @@ a,button,summary,select{cursor:pointer}
 button,a,input,select{font:inherit;color:inherit}
 a{text-decoration:none}
 button{border:0;background:transparent}
-:focus-visible{outline:3px solid #b3771f;outline-offset:4px}
+:focus-visible{outline:3px solid #704116;outline-offset:4px}
+#desk :focus-visible{outline-color:#ffdc91}
+.skip{position:fixed;top:0;right:0;z-index:9;padding:12px;background:var(--ivory);transform:translateY(-130%)}
+.skip:focus{transform:none}
 .mast .wrap,.brand,.mast a,.kicker,.actions,#read,.streak,#medals,.sectionTitle,.modes,.modes button,.query{display:flex;align-items:center;gap:10px}
 .mast{border-bottom:1px solid var(--line);background:#fffdf7}
 .mast .wrap{min-height:74px;gap:22px}
@@ -70,7 +73,7 @@ summary span{float:left;direction:ltr}
 .query,select{border:1px solid #cfc4ad;border-radius:9px;background:var(--ivory);padding:8px 12px;min-height:47px;min-width:0}
 .query input{width:100%;background:none;border:none;min-width:0}
 .query input:focus{outline:none}
-.query:focus-within{outline:2px solid var(--pine)}
+.query:focus-within{outline:3px solid var(--pine);outline-offset:2px}
 #notice{text-align:center;padding:34px 12px;border:1px dashed #b8a783;border-radius:12px}
 #notice button{color:var(--pine);font-weight:bold;text-decoration:underline;padding:12px}
 @media(max-width:900px){

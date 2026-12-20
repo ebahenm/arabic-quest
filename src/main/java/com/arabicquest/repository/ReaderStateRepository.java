@@ -54,8 +54,12 @@ public class ReaderStateRepository {
             """, (rs, row) -> new Bookmark(rs.getLong(1), rs.getInt(2), rs.getDouble(3)), reader, book.toString());
     }
 
-    public void add(Long reader, UUID book, Position position) {
+    public void lockReader(Long reader) {
         db.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", Long.class, reader);
+    }
+
+    public void add(Long reader, UUID book, Position position) {
+        lockReader(reader);
         db.update("""
             INSERT INTO library_bookmark (reader_id, book_id, chunk_id, page_fraction)
             SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM library_bookmark

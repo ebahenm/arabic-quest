@@ -71,7 +71,7 @@ export function setupDrawer(book, navigate, currentChapter) {
         entry(results, chapterOf(chunkId), {chunkId, pageFraction: 0}, 'المقطع ' + chunkId);
       }
     } catch {
-      if (id === requestId) results.textContent = 'تعذّر البحث. حاول مرة أخرى.';
+      if (id === requestId) results.textContent = 'يتطلب البحث اتصالًا بالإنترنت. · Search requires a connection.';
     }
   };
 

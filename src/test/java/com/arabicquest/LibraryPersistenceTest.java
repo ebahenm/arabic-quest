@@ -243,6 +243,35 @@ class LibraryPersistenceTest {
         }
     }
 
+    @Test
+    void replayIsBoundToTheCurrentReaderAndDoesNotDuplicateMarksOrPayCash() throws Exception {
+        User admin = account(Role.ROLE_ADMIN);
+        User student = account(Role.ROLE_STUDENT);
+        var license = new License(LicenseType.PUBLIC_DOMAIN, "https://example.org/source", "Original", true);
+        UUID id = importBook(admin, "كتاب", license);
+        catalog.publish(admin, id, license);
+        String path = "/api/library/books/" + id + "/sync";
+        String changes = """
+                {"readerId":%d,"positions":[{"chunkId":1,"pageFraction":0.75},{"chunkId":1,"pageFraction":0.2}],
+                 "bookmarks":[{"chunkId":1,"pageFraction":0.2}],"removedBookmarks":[],
+                 "highlights":[{"chunkId":1,"normalizedQuote":"العلم","prefix":"","suffix":" نور",
+                   "color":"GOLD","note":"offline"}],"edits":{},"removedHighlights":[]}
+                """.formatted(student.getId());
+        mvc.perform(put(path).cookie(session(admin)).contentType("application/json").content(changes))
+                .andExpect(status().isForbidden());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put(path).cookie(session(student)).contentType("application/json").content(changes))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.resume.pageFraction").value(.2))
+                    .andExpect(jsonPath("$.completion['1']").value(.75))
+                    .andExpect(jsonPath("$.bookmarks.length()").value(1))
+                    .andExpect(jsonPath("$.highlights.length()").value(1));
+        }
+        for (String table : List.of("episode_reward_claims", "playlist_bonus_claims", "payouts")) {
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE student_id=?",
+                    Long.class, student.getId())).isZero();
+        }
+    }
+
     private UUID importBook(User admin, String title, License license) {
         return catalog.importDraft(admin, new Metadata(title, "مؤلف", "علم"), license,
                 "book.md", "العلم نور".getBytes(UTF_8));

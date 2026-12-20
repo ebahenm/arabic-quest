@@ -8,6 +8,7 @@ import com.arabicquest.model.User;
 import com.arabicquest.repository.UserRepository;
 import com.arabicquest.service.LibraryReadingService;
 import com.arabicquest.service.LibraryReaderStateService;
+import com.arabicquest.service.LibrarySyncService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -19,11 +20,14 @@ public class LibraryReaderController {
     private final UserRepository users;
     private final LibraryReadingService reading;
     private final LibraryReaderStateService state;
+    private final LibrarySyncService sync;
 
-    public LibraryReaderController(UserRepository users, LibraryReadingService reading, LibraryReaderStateService state) {
+    public LibraryReaderController(UserRepository users, LibraryReadingService reading,
+                                   LibraryReaderStateService state, LibrarySyncService sync) {
         this.users = users;
         this.reading = reading;
         this.state = state;
+        this.sync = sync;
     }
 
     private User reader(Authentication auth) {
@@ -34,6 +38,12 @@ public class LibraryReaderController {
     @GetMapping
     public ReaderState open(Authentication auth, @PathVariable UUID bookId) {
         return state.open(reader(auth), bookId);
+    }
+
+    @PutMapping("/sync")
+    public ReaderState sync(Authentication auth, @PathVariable UUID bookId,
+                            @Valid @RequestBody LibrarySyncService.Changes changes) {
+        return sync.apply(reader(auth), bookId, changes);
     }
 
     @GetMapping("/chunks/{chunkId}")

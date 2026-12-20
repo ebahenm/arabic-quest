@@ -8,7 +8,7 @@ Work one phase per branch. Wait for green CI and explicit instructions before th
 - [x] L2b · `feature/library-l2b` — page turns, spreads, highlights, notes and detached anchors.
 - [x] L3 · `feature/library-l3` — bookshelf, generated covers, filters and continue reading.
 - [x] L4 · `feature/library-l4` — admin editor, uploads, publication controls and aggregate counts.
-- [ ] L5 · `feature/library-l5` — offline sync, accessibility and operator guide.
+- [x] L5 · `feature/library-l5` — offline sync, accessibility and operator guide.
 
 Keep public mode off by default. Do not bundle any edition until its exact source and reuse rights have been checked.
 
@@ -52,4 +52,10 @@ Local verification passed all 154 tests in one `mvn clean test` run, including n
 - [x] Preview EPUB, HTML or Markdown to see removed tags, chapter and chunk counts and a plain-text sample. Saving a new draft processes the file again. No preview body is saved to PostgreSQL.
 - [x] Only owners can edit drafts. Personal editions stay locked. Publishing requires the saved license type, source URL and edition note plus an explicit verification of that edition. Published editions are read-only.
 - [x] Counts include distinct readers active over the last 30 calendar days. The chapter ranking includes only published books and aggregate highlight counts. No private notes or quotes appear.
-- [ ] Wait for approval before L5. Verify live S3 and Neon separately with an authorized test edition.
+
+## L5 handoff
+
+- [x] Stacked on [L4 #52](https://github.com/ebahenm/arabic-quest/pull/52). The root service worker serves the library shell and fonts offline. Reader settings show chunk count, storage and a full-book download toggle.
+- [x] Chrome with a synthetic book and mock API verified network loss, offline reload and chapter navigation, queued progress and annotation changes, reconnect, removal and logout isolation.
+- [x] Audited keyboard landmarks, bilingual labels, focus indicators, reduced motion and all four reader palettes. Darkened parchment controls. Run the two Node tests listed in the [operator guide](HOUSE_OF_WISDOM_LIBRARY.md).
+- [ ] Before deployment, verify live storage and offline behavior with a licensed edition on target devices. Screen-reader testing with VoiceOver and TalkBack remains outstanding.

@@ -115,6 +115,7 @@ async function load() {
     const data = await shelf();
     books = data.books;
     readingDesk(data);
+    byId('offlineShelf').hidden = !data.offline;
     if (data.signedIn) displayJourney();
     for (const [name] of groupBooks(books)) option('category', name, name);
     for (const type of new Set(books.map(book => book.licenseType))) {

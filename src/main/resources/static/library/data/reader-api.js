@@ -1,27 +1,23 @@
 // Load one chapter at a time and serialize debounced saves for the signed-in reader.
-const book = new URLSearchParams(location.search).get('book');
-async function request(path, method = 'GET', data, signal) {
-  if (!book) throw new Error('اختر كتابًا من المكتبة لبدء القراءة.');
-  const headers = {'X-Requested-With': 'XMLHttpRequest'};
-  if (data) headers['Content-Type'] = 'application/json';
-  const response = await fetch('/api/library/books/' + encodeURIComponent(book) + path, {
-    method, headers, signal, body: data ? JSON.stringify(data) : undefined, cache: 'no-store',
-    keepalive: path === '/progress'
-  });
-  if (response.status === 401) throw new Error('سجّل الدخول مجددًا للمتابعة.');
-  if (response.status === 403) throw new Error('هذا الكتاب غير متاح لحسابك.');
-  if (!response.ok) throw new Error('تعذّر إتمام الطلب. حاول مرة أخرى.');
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
-}
+import {open, change} from './reader-sync.js';
+import {chunk} from './download.js';
+export const book = new URLSearchParams(location.search).get('book');
 
-export const openBook = () => request('');
-export const search = query => request('/search?q=' + encodeURIComponent(query));
-export const addMark = position => request('/bookmarks', 'PUT', position);
-export const removeMark = id => request('/bookmarks/' + id, 'DELETE');
-export const addHighlight = selection => request('/highlights', 'POST', selection);
-export const editHighlight = (id, edit) => request('/highlights/' + id, 'PUT', edit);
-export const removeHighlight = id => request('/highlights/' + id, 'DELETE');
+export const openBook = () => {
+  if (!book) throw new Error('اختر كتابًا من المكتبة لبدء القراءة.');
+  return open(book);
+};
+export async function search(query) {
+  const response = await fetch('/api/library/books/' + encodeURIComponent(book) +
+    '/search?q=' + encodeURIComponent(query), {cache:'no-store'});
+  if (!response.ok) throw new Error('Search unavailable');
+  return response.json();
+}
+export const addMark = position => change('bookmarks', position);
+export const removeMark = id => change('bookmarks', null, id);
+export const addHighlight = selection => change('highlights', selection);
+export const editHighlight = (id, edit) => change('highlights', edit, id);
+export const removeHighlight = id => change('highlights', null, id);
 
 export async function chapterText(chapter, signal) {
   const chunks = [];
@@ -29,8 +25,7 @@ export async function chapterText(chapter, signal) {
   async function load() {
     while (next < chapter.chunkCount) {
       const index = next++;
-      const chunk = await request('/chunks/' + (chapter.firstChunk + index), 'GET', null, signal);
-      chunks[index] = chunk.html;
+      chunks[index] = await chunk(book, chapter.firstChunk + index, signal);
     }
   }
   await Promise.all(Array.from({length: Math.min(3, chapter.chunkCount)}, load));
@@ -45,8 +40,8 @@ export function progressWriter(status) {
     pending = null;
     saving = true;
     try {
-      await request('/progress', 'PUT', position);
-      status.textContent = 'حُفظ موضعك';
+      const pending = await change('positions', position);
+      status.textContent = pending ? 'حُفظ على الجهاز' : 'حُفظ موضعك';
     } catch {
       status.textContent = 'تعذّر حفظ موضعك';
     } finally {
