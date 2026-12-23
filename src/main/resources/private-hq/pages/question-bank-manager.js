@@ -21,6 +21,7 @@
     }
 
     function refreshAllAfterJob(episodeId) {
+        window.AdminQuizQueueAndInbox?.refreshInbox();
         if (episodeId && typeof window.loadEpisodeQuestionBank === 'function') window.loadEpisodeQuestionBank(episodeId);
         if (window.GeneratorCardUi && typeof window.GeneratorCardUi.refreshEpisodeStatusLine === 'function') window.GeneratorCardUi.refreshEpisodeStatusLine();
         if (typeof window.refreshAiUsageBanner === 'function') window.refreshAiUsageBanner();

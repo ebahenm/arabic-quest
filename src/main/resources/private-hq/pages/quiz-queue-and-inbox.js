@@ -1,9 +1,9 @@
-// Next-5 quiz generation queue + live board, plain-language % progress, and unified Review Inbox with Approve All Safe & keyboard nav.
+// Mount the generation queue and the written-answer and quiz-draft tabs.
 (function () {
     'use strict';
 
-    let inboxItems = [];
-    let selectedIdx = 0;
+    const inboxModule = import(new URL('./review-inbox.js', document.currentScript.src).href);
+    let inbox;
 
     function el(tag, cls, text) {
         const n = document.createElement(tag);
@@ -59,95 +59,15 @@
     }
 
     async function loadReviewInbox() {
-        const box = document.getElementById('admin-review-inbox-list');
-        const safeBtn = document.getElementById('btn-approve-all-safe');
-        if (!box) return;
+        const host = document.getElementById('admin-review-inbox-list');
+        if (!host) return;
         try {
-            const res = await fetch('/api/admin/workspace/review-inbox', { headers: authHeaders() });
-            if (!res.ok) return;
-            const d = await res.json();
-            inboxItems = [].concat(d.draftMcqs || [], d.draftOpenQuestions || [], d.unreadWrittenAnswers || []);
-            if (safeBtn) {
-                safeBtn.textContent = '✅ Approve all safe items (' + (d.safeDraftCount || 0) + ')';
-                safeBtn.disabled = !(d.safeDraftCount > 0);
-            }
-            renderInboxList();
-        } catch (_) { /* silent */ }
-    }
-
-    function renderInboxList() {
-        const box = document.getElementById('admin-review-inbox-list');
-        if (!box) return;
-        box.textContent = '';
-        if (!inboxItems.length) {
-            box.appendChild(el('div', '', '🎉 Inbox zero! No pending drafts or unread written answers.'));
-            return;
+            const module = await inboxModule;
+            inbox ??= module.mountInbox(host);
+            await inbox.refresh();
+        } catch {
+            host.textContent = 'Could not load the review inbox. Refresh to try again.';
         }
-        if (selectedIdx >= inboxItems.length) selectedIdx = 0;
-        inboxItems.forEach((item, idx) => {
-            const card = el('div');
-            card.style.cssText = 'padding:0.75rem 0.9rem;border-radius:10px;border:1px solid '
-                + (idx === selectedIdx ? '#f59e0b' : 'var(--border)')
-                + ';background:var(--bg-subtle);display:flex;flex-direction:column;gap:0.4rem;';
-            const meta = el('div');
-            meta.style.cssText = 'font-size:0.76rem;color:var(--text-muted);display:flex;justify-content:space-between;gap:0.5rem;';
-            meta.appendChild(el('span', '', item.kind + ' • ' + (item.episodeTitle || '')));
-            if (item.safeToApprove) meta.appendChild(el('span', '', '✓ Verified & safe'));
-            card.appendChild(meta);
-            card.appendChild(el('div', '', item.questionText || item.promptText || item.answerText || ''));
-
-            const act = el('div');
-            act.style.cssText = 'display:flex;gap:0.45rem;flex-wrap:wrap;';
-            if (item.kind === 'MCQ' || item.kind === 'OPEN_QUESTION') {
-                const apBtn = el('button', 'btn-primary', 'Approve');
-                apBtn.type = 'button';
-                apBtn.style.padding = '0.3rem 0.7rem';
-                apBtn.addEventListener('click', () => updateDraftStatus(item, 'APPROVED'));
-                const rjBtn = el('button', 'btn-danger-outline', 'Reject');
-                rjBtn.type = 'button';
-                rjBtn.addEventListener('click', () => updateDraftStatus(item, 'REJECTED'));
-                act.appendChild(apBtn);
-                act.appendChild(rjBtn);
-            } else {
-                const readBtn = el('button', 'btn-ghost', 'Mark Read');
-                readBtn.type = 'button';
-                readBtn.addEventListener('click', async () => {
-                    await fetch('/api/admin/open-answers/' + item.id + '/mark-read', { method: 'POST', headers: authHeaders() });
-                    loadReviewInbox();
-                });
-                act.appendChild(readBtn);
-            }
-            card.appendChild(act);
-            box.appendChild(card);
-        });
-    }
-
-    async function updateDraftStatus(item, status) {
-        const path = item.kind === 'MCQ'
-            ? '/api/admin/questions/' + item.id + '/status'
-            : '/api/admin/open-questions/' + item.id + '/status';
-        const res = await fetch(path, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ status }) });
-        if (res.ok) {
-            if (window.AdminGuardrails) {
-                window.AdminGuardrails.showToast(status === 'APPROVED' ? 'Draft approved' : 'Draft rejected', {
-                    onUndo: async () => {
-                        await fetch(path, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ status: 'DRAFT' }) });
-                        loadReviewInbox();
-                    }
-                });
-            }
-            loadReviewInbox();
-        }
-    }
-
-    async function approveAllSafe() {
-        const res = await fetch('/api/admin/workspace/review-inbox/approve-safe', { method: 'POST', headers: authHeaders() });
-        if (!res.ok) return;
-        const d = await res.json();
-        if (window.AdminGuardrails) {
-            window.AdminGuardrails.showToast('Approved ' + (d.approvedTotal || 0) + ' safe draft(s).');
-        }
-        loadReviewInbox();
     }
 
     function init() {
@@ -184,17 +104,12 @@
         const inboxCard = el('div', 'admin-card-section');
         inboxCard.id = 'admin-review-inbox-card';
         const iHead = el('div', 'card-header-bar');
-        iHead.appendChild(el('h3', '', '📥 Review Inbox (Drafts & Written Answers)'));
+        iHead.appendChild(el('h3', '', 'Review Inbox'));
         const iBtns = el('div');
         iBtns.style.cssText = 'display:flex;gap:0.5rem;flex-wrap:wrap;';
-        const safeBtn = el('button', 'btn-primary', '✅ Approve all safe items');
-        safeBtn.id = 'btn-approve-all-safe';
-        safeBtn.type = 'button';
-        safeBtn.addEventListener('click', approveAllSafe);
         const iRef = el('button', 'btn-ghost', '↻ Refresh');
         iRef.type = 'button';
         iRef.addEventListener('click', loadReviewInbox);
-        iBtns.appendChild(safeBtn);
         iBtns.appendChild(iRef);
         iHead.appendChild(iBtns);
         inboxCard.appendChild(iHead);
@@ -205,15 +120,6 @@
 
         qbPanel.insertBefore(inboxCard, qbPanel.firstChild);
         qbPanel.insertBefore(boardCard, qbPanel.firstChild);
-
-        // Keyboard j/k navigation inside Review Inbox
-        document.addEventListener('keydown', (e) => {
-            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-            if (tag === 'input' || tag === 'textarea' || tag === 'select' || !inboxItems.length) return;
-            if (!qbPanel.classList.contains('active')) return;
-            if (e.key === 'j') { selectedIdx = (selectedIdx + 1) % inboxItems.length; renderInboxList(); }
-            if (e.key === 'k') { selectedIdx = (selectedIdx - 1 + inboxItems.length) % inboxItems.length; renderInboxList(); }
-        });
 
         window.addEventListener('admin:tab-changed', (e) => {
             if (e.detail && e.detail.tabId === 'question-bank') {

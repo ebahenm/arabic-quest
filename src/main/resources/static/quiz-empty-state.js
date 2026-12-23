@@ -2,6 +2,10 @@
 (function () {
     'use strict';
 
+    function activeEpisodeId() {
+        return currentEpisode?.id;
+    }
+
     function findNextReadyEpisode(episodes, currentEpisode) {
         if (!Array.isArray(episodes) || !currentEpisode) return null;
         const start = episodes.findIndex(ep => ep && ep.id === currentEpisode.id);
@@ -47,10 +51,10 @@
             check.addEventListener('click', async () => {
                 check.disabled = true;
                 try {
-                    if (currentEpisode.watchStatus?.quizUnlocked || currentEpisode.passed) {
-                        await fetchQuiz(currentEpisode.id);
-                    } else {
-                        await fetchEpisodes();
+                    const id = currentEpisode.id;
+                    await fetchEpisodes();
+                    if (typeof fetchQuiz === 'function' && activeEpisodeId() === id) {
+                        await fetchQuiz(id);
                     }
                 } finally {
                     check.disabled = false;

@@ -25,4 +25,11 @@ public interface OpenQuestionRepository extends JpaRepository<OpenQuestion, Long
 
     @Query("SELECT oq.episode.id, COUNT(oq) FROM OpenQuestion oq WHERE oq.status = :status AND oq.active = true GROUP BY oq.episode.id")
     List<Object[]> countActiveByStatusGroupedByEpisode(@Param("status") QuestionStatus status);
+    @Query("SELECT e.id, e.episodeNumber, e.title, COUNT(q) FROM OpenQuestion q JOIN q.episode e " +
+           "WHERE q.status=:status GROUP BY e.id, e.episodeNumber, e.title ORDER BY e.id")
+    List<Object[]> draftGroups(@Param("status") QuestionStatus status);
+
+    @Query("SELECT DISTINCT q FROM OpenQuestion q " +
+           "WHERE q.status=:status AND (:id IS NULL OR q.episode.id=:id)")
+    List<OpenQuestion> waitingDrafts(@Param("status") QuestionStatus status, @Param("id") Long id);
 }

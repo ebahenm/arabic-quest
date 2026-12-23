@@ -52,4 +52,11 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Modifying
     @Query("UPDATE Question q SET q.reportCount = 0 WHERE q.reportCount IS NULL")
     int backfillNullReportCount();
+    @Query("SELECT e.id, e.episodeNumber, e.title, COUNT(q) FROM Question q JOIN q.quiz.episode e " +
+           "WHERE q.status=:status GROUP BY e.id, e.episodeNumber, e.title ORDER BY e.id")
+    List<Object[]> draftGroups(@Param("status") QuestionStatus status);
+
+    @Query("SELECT DISTINCT q FROM Question q LEFT JOIN FETCH q.options " +
+           "WHERE q.status=:status AND (:id IS NULL OR q.quiz.episode.id=:id)")
+    List<Question> waitingDrafts(@Param("status") QuestionStatus status, @Param("id") Long id);
 }

@@ -245,7 +245,7 @@ class Phase16PartAStabilityAndSecurityTest {
     }
 
     @Test
-    void deepSeekPass1SucceedsAndCompletesPass2And3AsDraftWhenClaudeAndGeminiFail() throws Exception {
+    void validDeepSeekQuestionsAreApprovedEvenWhenVerifierFallsBack() throws Exception {
         String pass1 = Phase5GeminiTestSupport.buildMultiFormatPass1Json(objectMapper, "DeepSeekP1", 6, 1);
         String pass2 = Phase5GeminiTestSupport.buildPass2Json(objectMapper, 6, 1);
 
@@ -291,8 +291,8 @@ class Phase16PartAStabilityAndSecurityTest {
                 dsEp.getId(), "deepseek", null, true, "AUTO", null);
 
         assertThat(res.savedMcqs()).isEqualTo(6);
-        assertThat(res.autoApproved()).isFalse();
+        assertThat(res.autoApproved()).isTrue();
         List<Question> saved = questionRepository.findByEpisodeIdWithOptions(dsEp.getId());
-        assertThat(saved).hasSize(6).allMatch(q -> q.getStatus() == QuestionStatus.DRAFT && q.isSingleModel());
+        assertThat(saved).hasSize(6).allMatch(q -> q.getStatus() == QuestionStatus.APPROVED && q.isSingleModel());
     }
 }

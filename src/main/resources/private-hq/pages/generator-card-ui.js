@@ -21,7 +21,7 @@
         style.textContent =
             '#generator-card-section .gen-episode-wrap{width:100%;margin-bottom:.65rem}' +
             '#generator-card-section #ai-episode-search,#generator-card-section #ai-episode-select{width:100%;max-width:100%;box-sizing:border-box}' +
-            '#gen-episode-status-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.55rem 0 .95rem}' +
+            '#gen-episode-status-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.55rem 0 .95rem}' +
             '.gen-status-pill{gap:.45rem;flex-wrap:wrap;padding:.55rem .8rem;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border);font-size:.82rem;color:var(--text-muted);display:flex;align-items:center;min-height:2.2rem}' +
             '.gen-status-pill.gen-status-ok{color:#6ee7b7;font-weight:700;border-color:rgba(16,185,129,.35)}' +
             '.gen-status-pill.gen-status-warn{color:#fcd34d;font-weight:700;border-color:rgba(245,158,11,.35)}' +
@@ -170,7 +170,7 @@
         usagePill.setAttribute('data-usage-slot', 'true');
         usagePill.textContent = 'Today: loading...';
 
-        statusLine.append(trPill, bankPill, usagePill);
+        statusLine.append(trPill, usagePill);
         epWrap.insertAdjacentElement('afterend', statusLine);
 
         var primaryRow = document.createElement('div');
@@ -188,7 +188,11 @@
         writerSelect.style.maxWidth = '100%';
 
         asyncBtn.textContent = 'Generate quiz';
-        primaryRow.append(writerGroup, asyncBtn);
+        var quick = document.createElement('div');
+        quick.style.cssText = 'display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem';
+        quick.append(bankPill, asyncBtn);
+        statusLine.before(quick);
+        primaryRow.append(writerGroup);
         statusLine.insertAdjacentElement('afterend', primaryRow);
 
         var resultBox = document.getElementById('ai-result-box');
@@ -236,16 +240,7 @@
         }
 
         var legacyRunBtn = document.getElementById('btn-run-ai');
-        if (legacyRunBtn) {
-            var legacyRow = document.createElement('div');
-            legacyRow.className = 'gen-adv-row';
-            legacyRunBtn.textContent = 'Generate from the YouTube video (no transcript)';
-            var fallbackNote = document.createElement('span');
-            fallbackNote.className = 'gen-adv-note';
-            fallbackNote.textContent = 'Fallback when an episode has no saved transcript.';
-            legacyRow.append(legacyRunBtn, fallbackNote);
-            advBody.appendChild(legacyRow);
-        }
+        if (legacyRunBtn) legacyRunBtn.hidden = true;
 
         details.appendChild(advBody);
         var legacyToolbar = document.getElementById('pipeline-v2-toolbar');

@@ -143,7 +143,7 @@ public class AutoQuizGenerationService {
                 episodeId, QuestionStatus.APPROVED);
         long approvedOpens = openQuestionRepository.countByEpisodeIdAndStatusAndActiveTrue(
                 episodeId, QuestionStatus.APPROVED);
-        return approvedMcqs >= QuizService.SESSION_QUESTION_COUNT && approvedOpens >= 1L;
+        return new QuizReadiness(approvedMcqs, approvedOpens).ready();
     }
 
     public boolean triggerTopUpIfUnseenLow(Long episodeId, int unseenApprovedCount) {
