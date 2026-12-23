@@ -24,7 +24,11 @@ a,button{font-weight:600;background:#285855;color:#fff;border:none;padding:10px 
 :focus-visible{outline:3px solid #e6c077;outline-offset:3px}
 button:hover:enabled,a:hover{filter:brightness(1.18)}
 input,select,textarea{display:block;width:100%;background:#0b1b20;color:#fcfbf2;border:1px solid #55726d;padding:8px;margin-top:5px}
-input[type=file]{font-size:14px}
+input[type=file]{font-size:14px;max-width:100%;cursor:pointer}
+input::file-selector-button{font:inherit;color:#102e2b;background:#b6e4d1;border:0;border-radius:6px;padding:9px 12px;margin-right:10px;cursor:pointer}
+#suggest{background:#f0d496;color:#163230;white-space:normal}
+#storage{color:#ffd695}
+#introduction{resize:vertical;line-height:1.7}
 label{display:block;color:#cee5e0;margin-top:10px}
 .check{display:flex;flex-direction:row-reverse;justify-content:start;align-items:center;gap:10px}
 input[type=checkbox]{width:20px;min-height:20px;flex:none;accent-color:#68d7ac}

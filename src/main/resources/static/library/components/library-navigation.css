@@ -1,0 +1,52 @@
+/* A compact illuminated library entrance, separate from journey controls. */
+a.wisdom-link {
+    --brass: #efc77e;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: clamp(58px, 12vw, 94px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(10px, 2vw, 26px);
+    max-width: 1148px;
+    margin: 0 auto 1.5rem;
+    padding: 14px clamp(14px, 3vw, 36px);
+    border-radius: 18px;
+    border: 1px solid #a78c55;
+    box-shadow: inset 0 0 0 5px #092e2d, inset 0 0 0 6px #dfbe743d, 0 8px 22px #03181924;
+    color: var(--brass);
+    background: radial-gradient(ellipse at 7% 5%, #39705d88, transparent 52%),
+        linear-gradient(110deg, #104543, #0a3234 70%, #154d45);
+    text-decoration: none;
+    text-align: left;
+    direction: ltr;
+    transition: border-color .2s, box-shadow .2s;
+}
+.wisdom-link > svg {width: 100%; height: auto}
+.wisdom-link strong {
+    display: block;
+    font: bold clamp(24px, 3vw, 34px)/1.3 'Amiri', Georgia, serif;
+    color: #ffedc0;
+}
+.wisdom-link strong + span {
+    display: block;
+    color: #fbf8ec;
+    font: 500 clamp(15px, 2vw, 22px)/1.35 Georgia, serif;
+}
+.wisdom-link .wisdom-enter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: .88rem;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 24px;
+    border: 1px solid #dfbe746b;
+}
+.wisdom-link:focus-visible { outline: 3px solid #ffd78b; outline-offset: 4px }
+.wisdom-link:hover { border-color: #ffdb95 }
+.wisdom-link:hover .wisdom-enter { background: #ffdb9514 }
+@media (max-width: 560px) {
+    .wisdom-link .wisdom-enter {font-size: 0; gap: 0; padding: 6px}
+}
+@media (prefers-reduced-motion: reduce) {
+    a.wisdom-link {transition: none}
+}

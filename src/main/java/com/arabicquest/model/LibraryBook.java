@@ -9,11 +9,17 @@ public record LibraryBook(UUID id, Long ownerId, Metadata metadata, Storage stor
     public enum LicenseType { PUBLIC_DOMAIN, OPEN_ELECTRONIC_LICENSE, WRITTEN_PERMISSION, PRIVATE_PERSONAL_ONLY }
 
     public record License(LicenseType licenseType, String sourceUrl, String editionNote, boolean licenseVerifiedByAdmin) {}
-    public record Metadata(String title, String author, String category) {
+    public record Metadata(String title, String author, String category, String introduction) {
+        public Metadata(String title, String author, String category) {
+            this(title, author, category, null);
+        }
+
         public Metadata {
             requireText(title, 300);
             requireText(author, 200);
             requireText(category, 120);
+            if (introduction != null && introduction.isBlank()) introduction = null;
+            if (introduction != null) requireText(introduction, 900);
         }
     }
 

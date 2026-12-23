@@ -5,6 +5,9 @@ import com.arabicquest.model.Role;
 import com.arabicquest.model.User;
 import com.arabicquest.repository.UserRepository;
 import com.arabicquest.service.JwtService;
+import com.arabicquest.service.DeepSeekClient;
+import org.mockito.ArgumentCaptor;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.arabicquest.service.S3LibraryStorage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
@@ -34,6 +37,7 @@ class LibraryAdminTest {
     @Autowired JwtService jwt;
     @Autowired ObjectMapper json;
     @MockitoBean S3LibraryStorage objects;
+    @MockitoBean DeepSeekClient deepSeek;
 
     private static final String API = "/api/admin/library";
     private static final String BOOK = """
@@ -70,13 +74,61 @@ class LibraryAdminTest {
         Cookie student = session(Role.ROLE_STUDENT);
         mvc.perform(get(API).cookie(student)).andExpect(status().isForbidden());
         mvc.perform(get(API).cookie(admin)).andExpect(jsonPath("$.uploadsEnabled").value(false));
-        for (String path : new String[]{"/drafts", "/preview"}) {
+        for (String path : new String[]{"/drafts", "/preview", "/suggest-metadata"}) {
             mvc.perform(multipart(API + path).file(file()).file(part(BOOK)).cookie(admin)
                     .header("X-Requested-With","XMLHttpRequest")).andExpect(status().isBadRequest());
             mvc.perform(multipart(API + path).file(file()).file(part(BOOK)).cookie(student)
                     .header("X-Requested-With","XMLHttpRequest")).andExpect(status().isForbidden());
         }
         verify(objects, never()).write(anyString(), anyString());
+    }
+
+    @Test
+    void suggestionsUseOnlyTheOpeningAndDoNotWriteOrPublish() throws Exception {
+        Cookie admin = session(Role.ROLE_ADMIN);
+        when(objects.writable()).thenReturn(true);
+        when(deepSeek.isConfigured()).thenReturn(true);
+        when(deepSeek.callChatJson(anyString(), anyString(), anyInt())).thenReturn("""
+                {"title":"باب الحكمة","introduction":"في هذا الكتاب علم. وفيه حكمة.","licenseVerifiedByAdmin":true}
+                """);
+        String html = "<script>secret()</script><p>" + "حكمة ".repeat(1199) + "</p><h2>علم</h2><p>PRIVATE_TAIL</p>";
+        var manuscript = new MockMultipartFile("file", "book.html", "text/html", html.getBytes(UTF_8));
+        String route = API + "/suggest-metadata";
+        mvc.perform(multipart(route).file(manuscript).cookie(session(Role.ROLE_STUDENT))
+                .header("X-Requested-With","XMLHttpRequest")).andExpect(status().isForbidden());
+        verify(deepSeek, never()).callChatJson(anyString(), anyString(), anyInt());
+        mvc.perform(multipart(route).file(manuscript).cookie(admin).header("X-Requested-With","XMLHttpRequest"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("باب الحكمة"))
+                .andExpect(jsonPath("$.introduction").value("في هذا الكتاب علم. وفيه حكمة."))
+                .andExpect(jsonPath("$.licenseVerifiedByAdmin").doesNotExist());
+        var sent = ArgumentCaptor.forClass(String.class);
+        verify(deepSeek).callChatJson(anyString(), sent.capture(), anyInt());
+        assertThat(sent.getValue()).isEqualTo("حكمة ".repeat(1199) + "علم");
+        verify(objects, never()).write(anyString(), anyString());
+        mvc.perform(get(API).cookie(admin)).andExpect(jsonPath("$.editions").isEmpty());
+    }
+
+    @Test
+    void missingKeyAndInvalidSuggestionsLeaveManualDraftEditingAvailable() throws Exception {
+        Cookie admin = session(Role.ROLE_ADMIN);
+        when(objects.writable()).thenReturn(true);
+        String route = API + "/suggest-metadata";
+        mvc.perform(multipart(route).file(file()).cookie(admin).header("X-Requested-With","XMLHttpRequest"))
+                .andExpect(status().isConflict());
+        when(deepSeek.isConfigured()).thenReturn(true);
+        when(deepSeek.callChatJson(anyString(), anyString(), anyInt())).thenReturn("""
+                {"title":"<script>مرفوض</script>","introduction":"جملة."}
+                """);
+        mvc.perform(multipart(route).file(file()).cookie(admin).header("X-Requested-With","XMLHttpRequest"))
+                .andExpect(status().isConflict());
+        String draft = BOOK.replace("\"author\"", "\"introduction\":\"تمهيد\",\"author\"");
+        String id = upload(admin, draft);
+        mvc.perform(get(API).cookie(admin)).andExpect(jsonPath("$.editions[0].metadata.introduction").value("تمهيد"))
+                .andExpect(jsonPath("$.editions[0].status").value("DRAFT"))
+                .andExpect(jsonPath("$.editions[0].license.licenseVerifiedByAdmin").value(false));
+        mvc.perform(put(API + "/drafts/" + id).cookie(admin).contentType("application/json")
+                .content(draft.replace("تمهيد","مقدمة"))).andExpect(status().isOk());
+        mvc.perform(get(API).cookie(admin)).andExpect(jsonPath("$.editions[0].metadata.introduction").value("مقدمة"));
     }
 
     @Test

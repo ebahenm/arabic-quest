@@ -22,9 +22,10 @@ public class LibraryBookRepository {
         Metadata meta = book.metadata();
         License license = book.license();
         db.update("""
-            INSERT INTO library_book (id,owner_id,title,author,category,storage_kind,license_type,source_url,edition_note)
-            VALUES (?,?,?,?,?,?,?,?,?)
-            """, book.id().toString(), book.ownerId(), meta.title(), meta.author(), meta.category(), book.storage().name(),
+            INSERT INTO library_book (id,owner_id,title,author,category,introduction,storage_kind,license_type,source_url,edition_note)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
+            """, book.id().toString(), book.ownerId(), meta.title(), meta.author(), meta.category(),
+                meta.introduction(), book.storage().name(),
                 license.licenseType() == null ? null : license.licenseType().name(), license.sourceUrl(), license.editionNote());
         int ordinal = 0;
         int next = 1;
@@ -43,7 +44,8 @@ public class LibraryBookRepository {
         String type = rs.getString("license_type");
         var license = new License(type == null ? null : LicenseType.valueOf(type), rs.getString("source_url"),
                 rs.getString("edition_note"), rs.getBoolean("license_verified_by_admin"));
-        var meta = new Metadata(rs.getString("title"), rs.getString("author"), rs.getString("category"));
+        var meta = new Metadata(rs.getString("title"), rs.getString("author"), rs.getString("category"),
+                rs.getString("introduction"));
         return new LibraryBook(UUID.fromString(rs.getString("id")), rs.getObject("owner_id", Long.class), meta,
                 Storage.valueOf(rs.getString("storage_kind")), Status.valueOf(rs.getString("status")), license);
     }

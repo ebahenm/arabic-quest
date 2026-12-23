@@ -173,9 +173,6 @@
         });
         goalRow.appendChild(sel);
         goalCard.appendChild(goalRow);
-        const library = el('a', 'btn-primary', 'بيت الحكمة · Arabic Library');
-        library.href = '/library/index.html';
-        goalCard.appendChild(library);
         topRow.appendChild(goalCard);
         root.appendChild(topRow);
 
@@ -241,6 +238,9 @@
         section.hidden = true;
         section.style.cssText = 'margin:0 auto 1.25rem;max-width:1180px;padding:1rem;border-radius:16px;';
         catalog.insertBefore(section, catalog.firstChild);
+        import('/library/components/library-navigation.js').then(({libraryNavigation}) => {
+            section.after(libraryNavigation());
+        });
         loadJourney();
     }
 

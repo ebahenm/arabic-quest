@@ -45,13 +45,13 @@ public class LibraryAdminRepository {
 
     public List<Edition> editions(Long owner) {
         return db.query("""
-            SELECT id,title,author,category,license_type,source_url,edition_note,license_verified_by_admin,status
+            SELECT id,title,author,category,license_type,source_url,edition_note,license_verified_by_admin,status,introduction
             FROM library_book WHERE owner_id=? OR status='PUBLISHED' ORDER BY created_at DESC, id
             """, (rs, row) -> {
             String type = rs.getString(5);
             Status status = Status.valueOf(rs.getString(9));
             return new Edition(UUID.fromString(rs.getString(1)),
-                    new Metadata(rs.getString(2), rs.getString(3), rs.getString(4)),
+                    new Metadata(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString("introduction")),
                     new License(type == null ? null : LicenseType.valueOf(type), rs.getString(6),
                             rs.getString(7), rs.getBoolean(8)), status, status == Status.DRAFT);
         }, owner);
@@ -66,9 +66,9 @@ public class LibraryAdminRepository {
 
     public void edit(UUID id, Long owner, Metadata meta, License license) {
         int changed = db.update("""
-            UPDATE library_book SET title=?, author=?, category=?, license_type=?, source_url=?, edition_note=?,
+            UPDATE library_book SET title=?, author=?, category=?, introduction=?, license_type=?, source_url=?, edition_note=?,
                 license_verified_by_admin=FALSE WHERE id=? AND owner_id=? AND status='DRAFT'
-            """, meta.title(), meta.author(), meta.category(), license.licenseType().name(),
+            """, meta.title(), meta.author(), meta.category(), meta.introduction(), license.licenseType().name(),
                 license.sourceUrl(), license.editionNote(), id.toString(), owner);
         if (changed != 1) throw new IllegalStateException("Reload the edition before saving.");
     }

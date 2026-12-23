@@ -200,6 +200,8 @@ public class SecurityConfig {
                     "/post-quiz-sync.js",
                     "/student-push.js",
                     "/student-journey.js",
+                    "/library/components/library-navigation.js",
+                    "/library/components/library-navigation.css",
                     "/student-learning-extras.js",
                     "/student-pwa-install.js",
                     "/student-completion-modes.js",

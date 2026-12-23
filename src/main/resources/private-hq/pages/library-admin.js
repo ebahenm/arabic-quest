@@ -5,7 +5,7 @@ import {cover} from '/library/components/cover.js';
 
 const personal = 'PRIVATE_PERSONAL_ONLY';
 const licenses = ['PUBLIC_DOMAIN','OPEN_ELECTRONIC_LICENSE','WRITTEN_PERMISSION'];
-const fields = ['title','author','category','licenseType','sourceUrl','editionNote'];
+const fields = ['title','author','category','introduction','licenseType','sourceUrl','editionNote'];
 
 function validSource(value) {
   try {
@@ -31,7 +31,8 @@ export function mountLibrary(home) {
   function values() {
     const value = id => get(id).value.trim();
     return {
-      metadata: {title:value('title'), author:value('author'), category:value('category')},
+      metadata: {title:value('title'), author:value('author'), category:value('category'),
+        introduction:value('introduction') || null},
       license: {licenseType:value('licenseType'), sourceUrl:value('sourceUrl') || null,
         editionNote:value('editionNote') || null, licenseVerifiedByAdmin:verified.checked}
     };
@@ -44,7 +45,7 @@ export function mountLibrary(home) {
     const locked = current?.license.licenseType === personal;
     const published = current?.status === 'PUBLISHED';
     const dirty = fields.some(id => get(id).value.trim() !== (current?.metadata[id] ?? current?.license[id] ?? ''));
-    const complete = Object.values(metadata).every(Boolean) && !!type;
+    const complete = Boolean(metadata.title && metadata.author && metadata.category && type);
     const allowed = licenses.includes(type) && validSource(license.sourceUrl) && !!license.editionNote;
     get('cover').replaceChildren(cover({
       title:metadata.title || 'عنوان الكتاب', author:metadata.author || 'اسم المؤلف',
@@ -55,6 +56,8 @@ export function mountLibrary(home) {
     get('files').hidden = !!current;
     file.disabled = !data.uploadsEnabled;
     get('preview').disabled = !data.uploadsEnabled || !file.files.length;
+    get('suggest').disabled = get('preview').disabled;
+    get('save').textContent = current ? 'Save changes' : 'Upload & save draft';
     get('save').hidden = published;
     get('save').disabled = !complete || (current ? !dirty : !data.uploadsEnabled || !previewed);
     verified.disabled = !current || dirty || !allowed;
@@ -85,7 +88,8 @@ export function mountLibrary(home) {
 
   async function refresh(selected = '') {
     data = await api.dashboard();
-    get('storage').textContent = data.uploadsEnabled ? 'Preview first. Only saving the draft writes to storage.'
+    get('storage').hidden = data.uploadsEnabled;
+    get('storage').textContent = data.uploadsEnabled ? ''
       : 'Uploads disabled. Configure LIBRARY_S3_ENDPOINT, LIBRARY_S3_BUCKET, LIBRARY_S3_KEY and LIBRARY_S3_SECRET on the server.';
     const {total,published,personal,activeReaders} = data.counts;
     const stats = [['Total books',total],['Published',published],['Private',personal],['Active readers · 30 days',activeReaders]];
@@ -134,10 +138,27 @@ export function mountLibrary(home) {
     sync();
   };
   file.onchange = () => { clearPreview(); sync(); };
+  function selectedFile() {
+    const picked = file.files[0];
+    if (!picked) throw new Error('Choose an EPUB, HTML or Markdown file first.');
+    if (picked.size > 16 * 1024 * 1024) throw new Error('Choose a file up to 16 MiB.');
+    return picked;
+  }
+
+  get('suggest').onclick = () => {
+    if ((get('title').value || get('introduction').value) && !confirm('Replace the current title and introduction with AI suggestions?')) return;
+    run('Asking DeepSeek for suggestions…', async () => {
+      const result = await api.suggest(selectedFile());
+      get('title').value = result.title;
+      get('introduction').value = result.introduction;
+      verified.checked = false;
+      return 'Suggestions added. Review the title and introduction before saving.';
+    });
+  };
+
   get('preview').onclick = () => run('Sanitizing…', async () => {
     clearPreview();
-    const picked = file.files[0];
-    if (picked.size > 16 * 1024 * 1024) throw new Error('Choose a file up to 16 MiB.');
+    const picked = selectedFile();
     const result = await api.preview(picked);
     get('report').textContent = result.strippedTags + ' tags removed · ' + result.chapters +
       ' chapters · ' + result.chunks + ' chunks';
