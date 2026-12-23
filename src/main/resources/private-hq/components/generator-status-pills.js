@@ -47,7 +47,16 @@
                     trPill.textContent = 'Transcript: saved (' + Number(tr.wordCount || 0).toLocaleString() + ' words)';
                 } else {
                     trPill.className = 'gen-status-pill gen-status-warn';
-                    trPill.textContent = 'No transcript yet: upload one in Transcripts';
+                    trPill.textContent = 'No transcript yet ';
+                    const upload = document.createElement('button');
+                    upload.type = 'button';
+                    upload.className = 'btn-ghost';
+                    upload.textContent = 'Upload transcript';
+                    upload.onclick = () => {
+                        document.getElementById('transcript-upload-card')?.scrollIntoView({block:'center'});
+                        document.getElementById('input-transcript-files')?.click();
+                    };
+                    trPill.append(upload);
                 }
             } else {
                 var trCode = trRes ? trRes.status : 'unknown';

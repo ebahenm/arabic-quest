@@ -48,10 +48,18 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, Lo
     long countByStatusAndStageNotAndCompletedAtAfter(String status, String stage, LocalDateTime since);
 
     @Query("SELECT j.id AS id, j.episode.id AS episodeId, j.episode.title AS episodeTitle, " +
-           "j.episode.episodeNumber AS episodeNumber, j.status AS status, j.stage AS stage, " +
+           "j.episode.playlist.id AS courseId, j.episode.episodeNumber AS episodeNumber, j.status AS status, j.stage AS stage, " +
            "j.progress AS progress, j.sanitizedError AS sanitizedError, j.createdAt AS createdAt, j.updatedAt AS updatedAt " +
-           "FROM GenerationJob j ORDER BY j.createdAt DESC, j.id DESC")
+           "FROM GenerationJob j WHERE j.boardHidden IS NULL OR j.boardHidden = false " +
+           "ORDER BY CASE WHEN j.status IN ('RUNNING','QUEUED') THEN 0 ELSE 1 END, j.createdAt DESC, j.id DESC")
     List<GenerationJobBoardRow> findRecentBoard(org.springframework.data.domain.Pageable pageable);
+
+    long countByStatusIn(Collection<String> statuses);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE GenerationJob j SET j.boardHidden=true WHERE (j.boardHidden IS NULL OR j.boardHidden=false) " +
+           "AND j.status IN ('DONE','SUCCEEDED','COMPLETED','FAILED')")
+    int hideFinished();
 
     @Query("SELECT COUNT(j) FROM GenerationJob j WHERE j.episode.id = :episodeId AND j.autoTriggered = true AND j.createdAt >= :since")
     long countAutoAttemptsSince(@Param("episodeId") Long episodeId, @Param("since") LocalDateTime since);

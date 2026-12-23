@@ -24,7 +24,7 @@ public class DeepSeekClient {
 
     private static final Logger log = LoggerFactory.getLogger(DeepSeekClient.class);
     public static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
-    public static final String DEFAULT_MODEL = "deepseek-flash";
+    public static final String DEFAULT_MODEL = "deepseek-chat";
     public static final int CONNECT_TIMEOUT_MS = 15_000;
     public static final int READ_TIMEOUT_MS = 120_000;
     public static final int DEFAULT_MAX_RETRIES = 3;
@@ -115,7 +115,7 @@ public class DeepSeekClient {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", getModel());
-        body.put("max_tokens", Math.max(256, maxTokens));
+        body.put("max_tokens", Math.max(4096, maxTokens));
         body.put("temperature", 0.2);
         body.put("response_format", Map.of("type", "json_object"));
         body.put("messages", messages);
@@ -128,6 +128,7 @@ public class DeepSeekClient {
                     + AiErrorSanitizer.sanitizeText(ex.getMessage(), apiKey));
         }
 
+        boolean retriedEmpty = false;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             if (aiUsageGuard != null) {
                 aiUsageGuard.assertCanCall("deepseek");
@@ -146,11 +147,18 @@ public class DeepSeekClient {
                 log.info("DeepSeek API response (model={}, finish_reason={}, input_tokens={}, output_tokens={})",
                         getModel(), parsed.stopReason(), parsed.inputTokens(), parsed.outputTokens());
                 return parsed;
+            } catch (EmptyContentException empty) {
+                recordedIn = empty.input;
+                recordedOut = empty.output;
+                if (retriedEmpty) throw empty;
+                log.warn("{} Retrying once.", empty.getMessage());
+                retriedEmpty = true;
+                attempt--; // Preserve the separate HTTP retry budget.
             } catch (HttpStatusCodeException ex) {
                 int code = ex.getStatusCode().value();
                 String detail = AiErrorSanitizer.extractProviderErrorDetail(ex, apiKey);
-                log.warn("DeepSeek API returned HTTP {} (model={}, attempt {}/{}): {}",
-                        code, getModel(), attempt, maxAttempts, detail);
+                log.warn("DeepSeek API returned HTTP {} (model={}, attempt {}/{})",
+                        code, getModel(), attempt, maxAttempts);
                 boolean retryable = (code == 429 || code >= 500);
                 if (retryable && attempt < maxAttempts) {
                     sleepBackoff(attempt);
@@ -219,7 +227,13 @@ public class DeepSeekClient {
     }
 
     static final class EmptyContentException extends IllegalStateException {
-        EmptyContentException(String message) { super(message); }
+        final int input, output;
+        EmptyContentException(String message) { this(message, 0, 0); }
+        EmptyContentException(String message, int input, int output) {
+            super(message);
+            this.input = input;
+            this.output = output;
+        }
     }
 
     private ClaudeMessageResponse extractChatResponse(String responseBody) throws Exception {
@@ -232,11 +246,19 @@ public class DeepSeekClient {
             throw new EmptyContentException("DeepSeek response contained no choices.");
         }
         JsonNode first = choices.get(0);
-        String finishReason = first.path("finish_reason").asText("stop");
+        String finishReason = first.path("finish_reason").asText("unknown");
         String normalizedStop = "length".equalsIgnoreCase(finishReason) ? "max_tokens" : finishReason;
         String rawContent = first.path("message").path("content").asText("");
         if (rawContent.isBlank()) {
-            throw new EmptyContentException("DeepSeek response contained empty message content.");
+            JsonNode counts = root.path("usage");
+            int prompt = counts.path("prompt_tokens").asInt();
+            int completion = counts.path("completion_tokens").asInt();
+            boolean reasoning = !first.path("message").path("reasoning_content").asText("").isBlank();
+            String reason = finishReason.matches("[a-z_]{1,40}") ? finishReason : "unknown";
+            throw new EmptyContentException("DeepSeek response contained empty message content. model=" + getModel()
+                    + ", finish_reason=" + reason + ", usage: prompt_tokens=" + prompt
+                    + ", completion_tokens=" + completion + ", total_tokens=" + counts.path("total_tokens").asInt(prompt + completion)
+                    + ", reasoning_content=" + reasoning, prompt, completion);
         }
         JsonNode usage = root.path("usage");
         int inputTokens = usage.path("prompt_tokens").asInt(0);

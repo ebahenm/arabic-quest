@@ -38,7 +38,7 @@
         Object.assign(modelSelect, { id: 'ai-writer-model-select', className: 'select-input' });
         modelSelect.style.maxWidth = '240px';
         [
-            { value: 'deepseek-flash', label: 'Writer: DeepSeek (Primary)' },
+            { value: 'deepseek-chat', label: 'Writer: DeepSeek (Primary)' },
             { value: 'gemini-3.8-flash', label: 'Writer: Gemini 3.8 Flash (Fallback)' }
         ].forEach(opt => {
             const o = document.createElement('option');
@@ -86,7 +86,7 @@
         }
         const modelSelect = document.getElementById('ai-writer-model-select');
         const transcriptInput = document.getElementById('ai-transcript-input');
-        const writerModel = modelSelect ? modelSelect.value : 'deepseek-flash';
+        const writerModel = modelSelect ? modelSelect.value : 'deepseek-chat';
         const transcript = transcriptInput && transcriptInput.value.trim() ? transcriptInput.value.trim() : null;
 
         setGenerateButtonLocked(true, 'Starting job...');
@@ -148,6 +148,7 @@
     }
 
     function pollGenerationJob(episodeId, jobId) {
+        window.AdminQuizQueueAndInbox?.refreshBoard();
         stopPolling();
         activePollContext = { episodeId: episodeId, jobId: jobId, attempt: 0 };
         runPollTick();

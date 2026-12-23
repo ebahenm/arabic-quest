@@ -123,6 +123,7 @@ public class StartupBackgroundBootstrapService implements CommandLineRunner {
     private void applyNonDestructiveSchemaPatches() {
         EnrollmentSchema.install(jdbcTemplate);
         LibrarySchema.install(jdbcTemplate);
+        executePatchQuietly("ALTER TABLE generation_job ADD COLUMN IF NOT EXISTS board_hidden BOOLEAN");
         UnlockRequestSchema.install(jdbcTemplate);
         executePatchQuietly("ALTER TABLE episodes ADD COLUMN IF NOT EXISTS vocabulary_json TEXT");
         executePatchQuietly("ALTER TABLE playlists ADD COLUMN IF NOT EXISTS completion_mode VARCHAR(32)");
