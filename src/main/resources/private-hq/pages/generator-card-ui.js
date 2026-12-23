@@ -4,7 +4,7 @@
 
     var STORAGE_KEY = 'aq_admin_ai_provider_status_v1';
     var WRITER_PROVIDERS = [
-        { value: 'deepseek-flash', baseLabel: 'DeepSeek (Primary)', providerKey: 'deepseek' },
+        { value: 'deepseek-chat', baseLabel: 'DeepSeek (Primary)', providerKey: 'deepseek' },
         { value: 'gemini-3.8-flash', baseLabel: 'Gemini 3.8 Flash (Fallback)', providerKey: 'gemini' }
     ];
 
@@ -22,7 +22,7 @@
             '#generator-card-section .gen-episode-wrap{width:100%;margin-bottom:.65rem}' +
             '#generator-card-section #ai-episode-search,#generator-card-section #ai-episode-select{width:100%;max-width:100%;box-sizing:border-box}' +
             '#gen-episode-status-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.55rem 0 .95rem}' +
-            '.gen-status-pill{padding:.55rem .8rem;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border);font-size:.82rem;color:var(--text-muted);display:flex;align-items:center;min-height:2.2rem}' +
+            '.gen-status-pill{gap:.45rem;flex-wrap:wrap;padding:.55rem .8rem;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border);font-size:.82rem;color:var(--text-muted);display:flex;align-items:center;min-height:2.2rem}' +
             '.gen-status-pill.gen-status-ok{color:#6ee7b7;font-weight:700;border-color:rgba(16,185,129,.35)}' +
             '.gen-status-pill.gen-status-warn{color:#fcd34d;font-weight:700;border-color:rgba(245,158,11,.35)}' +
             '.gen-status-pill.gen-status-err{color:#fca5a5;font-weight:700;border-color:rgba(239,68,68,.4)}' +
@@ -181,7 +181,10 @@
         var writerLabel = document.createElement('label');
         writerLabel.setAttribute('for', 'ai-writer-model-select');
         writerLabel.textContent = 'Writer';
-        writerGroup.append(writerLabel, writerSelect);
+        var note = document.createElement('small');
+        note.style.cssText = 'display:block;color:var(--text-muted);margin-top:.4rem';
+        note.textContent = 'DeepSeek requires a transcript — without one, generation falls back to Gemini video mode.';
+        writerGroup.append(writerLabel, writerSelect, note);
         writerSelect.style.maxWidth = '100%';
 
         asyncBtn.textContent = 'Generate quiz';

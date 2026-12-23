@@ -17,9 +17,9 @@
         return t ? { 'Authorization': 'Bearer ' + t } : {};
     }
 
-    function populateEpisodeSelect(selectEl, episodes) {
+    function populateEpisodeSelect(selectEl, episodes, preferredId) {
         if (!selectEl) return;
-        const prev = selectEl.value;
+        const prev = preferredId ? String(preferredId) : selectEl.value;
         selectEl.textContent = '';
         if (!episodes.length) {
             const empty = el('option', '', 'No episodes in selected course');
@@ -70,14 +70,14 @@
         }
     }
 
-    async function applyCourseFilter(courseId) {
+    async function applyCourseFilter(courseId, preferredId) {
         const countLabel = document.getElementById('qbank-course-filter-count');
         const eps = await loadEpisodesForCourse(courseId);
         if (countLabel) {
             countLabel.textContent = eps.length + ' episode' + (eps.length === 1 ? '' : 's') + ' sorted by episode number';
         }
         ['ai-episode-select', 'qbank-episode-select', 'text-source-episode-select', 'transcript-episode-select'].forEach(id => {
-            populateEpisodeSelect(document.getElementById(id), eps);
+            populateEpisodeSelect(document.getElementById(id), eps, preferredId);
         });
         const trCourse = document.getElementById('transcript-course-select') || document.getElementById('transcript-playlist-select');
         if (trCourse && courseId) {

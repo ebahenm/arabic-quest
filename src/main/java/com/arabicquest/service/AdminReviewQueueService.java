@@ -67,12 +67,19 @@ public class AdminReviewQueueService {
         return Map.of("queuedCount", queued.size(), "queued", queued, "skipped", skipped);
     }
 
+    @Transactional
+    public int clearFinished() {
+        return jobRepo.hideFinished();
+    }
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getGenerationBoard() {
-        return jobRepo.findRecentBoard(PageRequest.of(0, 25)).stream().map(row -> {
+        int active = Math.toIntExact(jobRepo.countByStatusIn(List.of("QUEUED", "RUNNING")));
+        return jobRepo.findRecentBoard(PageRequest.of(0, active + 25)).stream().map(row -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("jobId", row.getId());
             m.put("episodeId", row.getEpisodeId());
+            m.put("courseId", row.getCourseId());
             m.put("episodeNumber", row.getEpisodeNumber());
             m.put("episodeTitle", row.getEpisodeTitle());
             m.put("status", row.getStatus() != null ? row.getStatus() : "QUEUED");

@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 public interface GenerationJobBoardRow {
     Long getId();
     Long getEpisodeId();
+    Long getCourseId();
     String getEpisodeTitle();
     Integer getEpisodeNumber();
     String getStatus();

@@ -24,6 +24,9 @@ public class GenerationJob {
     @Column(name = "status", nullable = false, length = 20)
     private String status = "QUEUED";
 
+    @Column(name = "board_hidden")
+    private Boolean boardHidden;
+
     @Column(name = "stage", length = 60)
     private String stage = "QUEUED";
 
