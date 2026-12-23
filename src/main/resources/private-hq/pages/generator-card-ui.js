@@ -4,7 +4,7 @@
 
     var STORAGE_KEY = 'aq_admin_ai_provider_status_v1';
     var WRITER_PROVIDERS = [
-        { value: 'claude-sonnet-5-5', baseLabel: 'Claude Sonnet 5.5 (Primary)', providerKey: 'claude' },
+        { value: 'deepseek-flash', baseLabel: 'DeepSeek (Primary)', providerKey: 'deepseek' },
         { value: 'gemini-3.8-flash', baseLabel: 'Gemini 3.8 Flash (Fallback)', providerKey: 'gemini' }
     ];
 
@@ -86,12 +86,12 @@
             box.appendChild(err);
             return;
         }
-        ['claude', 'gemini', 'deepseek'].forEach(function (key) {
+        ['deepseek', 'gemini'].forEach(function (key) {
             var st = data && data[key];
             if (!st) return;
             var line = document.createElement('div');
             line.style.color = st.ok ? '#6ee7b7' : '#fca5a5';
-            var label = key === 'claude' ? 'Claude' : (key === 'deepseek' ? 'DeepSeek' : 'Gemini');
+            var label = (key === 'deepseek' ? 'DeepSeek' : 'Gemini');
             var statusTag = st.ok ? 'OK' : (st.configured === false ? 'No API key' : 'Failed');
             line.textContent = label + ' (' + (st.model || 'default') + '): ' + statusTag + (st.message ? ' — ' + st.message : '');
             box.appendChild(line);

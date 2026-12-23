@@ -17,32 +17,49 @@
         return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
     }
 
+    let boardTimer;
     async function loadGenerationBoard() {
+        clearTimeout(boardTimer);
         const list = document.getElementById('admin-gen-board-list');
         if (!list) return;
         try {
             const res = await fetch('/api/admin/workspace/generation-queue/board', { headers: authHeaders() });
-            if (!res.ok) return;
+            if (!res.ok) throw new Error('Queue unavailable');
             const rows = await res.json();
             list.textContent = '';
             if (!rows.length) {
                 list.appendChild(el('div', '', 'No recent quiz generation jobs yet.'));
                 return;
             }
-            rows.slice(0, 10).forEach(r => {
+            const failure = rows.find(job => job.status === 'FAILED');
+            if (failure) {
+                const reason = el('div', '', 'Last failure · Ep ' + failure.episodeNumber + ' · '
+                    + (failure.errorMessage || 'No error details. Check provider configuration and retry.'));
+                reason.style.cssText = 'color:#fca5a5;overflow-wrap:anywhere;padding:.5rem';
+                list.appendChild(reason);
+            }
+            const active = job => job.status === 'QUEUED' || job.status === 'RUNNING';
+            if (rows.some(active)) {
+                boardTimer = setTimeout(() => {
+                    if (!document.hidden && list.getClientRects().length) loadGenerationBoard();
+                }, 15000);
+            }
+            rows.sort((a, b) => Number(active(b)) - Number(active(a))).slice(0, 10).forEach(r => {
                 const row = el('div');
                 row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:0.65rem;flex-wrap:wrap;padding:0.55rem 0.75rem;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;font-size:0.84rem;';
                 row.appendChild(el('strong', '', 'Ep ' + (r.episodeNumber || '?') + ' — ' + (r.episodeTitle || 'Episode')));
                 const pct = Number(r.progress || 0);
-                const statusText = r.status === 'FAILED'
+                const statusText = r.stage === 'NEEDS_REVIEW' ? 'Review required · check draft questions'
+                    : r.status === 'FAILED'
                     ? '❌ ' + (r.errorMessage || 'Failed')
-                    : (r.status === 'SUCCEEDED' ? '✅ Ready (100%)' : pct + '% • ' + (r.stageLabel || 'Working...'));
+                    : (['DONE', 'SUCCEEDED'].includes(r.status) ? '✅ Ready (100%)' : pct + '% • ' + (r.stageLabel || 'Working...'));
                 const badge = el('span', '', statusText);
-                badge.style.color = r.status === 'FAILED' ? '#fca5a5' : (r.status === 'SUCCEEDED' ? '#6ee7b7' : '#fde68a');
+                if (r.stalled) badge.textContent = 'No progress for 5+ minutes · ' + statusText;
+                badge.style.color = r.stalled || r.status === 'FAILED' ? '#fca5a5' : (['DONE', 'SUCCEEDED'].includes(r.status) ? '#6ee7b7' : '#fde68a');
                 row.appendChild(badge);
                 list.appendChild(row);
             });
-        } catch (_) { /* silent */ }
+        } catch (_) { list.textContent = 'Could not load generation jobs. Please refresh.'; }
     }
 
     async function enqueueNextFive() {

@@ -63,7 +63,7 @@ class Phase8PipelineV2IntegrationTest {
     @Autowired private TranscriptParserService transcriptParserService;
     @Autowired private TranscriptQualityGate transcriptQualityGate;
     @Autowired private GeminiTextClient geminiTextClient;
-    @Autowired private ClaudeClient claudeClient;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean private DeepSeekClient deepSeek;
     @Autowired private BlindTestService blindTestService;
     @Autowired private CrossModelQuizPipelineService pipelineService;
     @Autowired private GenerationJobService generationJobService;
@@ -149,9 +149,9 @@ class Phase8PipelineV2IntegrationTest {
         assertThat(normRes.counts().timestampValid).isEqualTo(1);
         assertThat(normRes.keptMcqs().get(0).evidenceTimestamp()).isNotNull().isBetween(15, 1500);
 
-        RestTemplate origGeminiRt = geminiTextClient.getRestTemplate(), origClaudeRt = claudeClient.getRestTemplate();
-        RestTemplate mockGeminiRt = mock(RestTemplate.class), mockClaudeRt = mock(RestTemplate.class);
-        geminiTextClient.setRestTemplate(mockGeminiRt); claudeClient.setRestTemplate(mockClaudeRt);
+        RestTemplate origGeminiRt = geminiTextClient.getRestTemplate();
+        RestTemplate mockGeminiRt = mock(RestTemplate.class);
+        geminiTextClient.setRestTemplate(mockGeminiRt);
         blindTestService.setBackoffBaseMs(0L);
         try {
             AtomicInteger geminiCalls = new AtomicInteger();
@@ -165,29 +165,22 @@ class Phase8PipelineV2IntegrationTest {
             String validBatch6 = Phase5GeminiTestSupport.buildMultiFormatPass1Json(objectMapper, "RetryBatch", 8, 1);
             String validBatch12 = Phase5GeminiTestSupport.buildMultiFormatPass1Json(objectMapper, "FullBatch", 10, 1);
             String pass2Json = Phase5GeminiTestSupport.buildPass2Json(objectMapper, 10, 1);
-            when(mockClaudeRt.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                    .thenAnswer(inv -> {
-                        String body = ((HttpEntity<String>) inv.getArgument(2)).getBody();
-                        assertThat(body).doesNotContain("\"temperature\"");
-                        if (body.contains("verifiedMcqIndices")) {
-                            return new ResponseEntity<>(objectMapper.writeValueAsString(Map.of("stop_reason", "end_turn",
-                                    "content", List.of(Map.of("type", "text", "text", "```json\n" + pass2Json + "\n```")))), HttpStatus.OK);
-                        }
-                        if (body.contains("blind multiple-choice")) {
-                            return new ResponseEntity<>(objectMapper.writeValueAsString(Map.of("stop_reason", "end_turn",
-                                    "content", List.of(Map.of("type", "text", "text", "{\"answers\":[]}")))), HttpStatus.OK);
-                        }
-                        int callNum = pass1Calls.incrementAndGet();
-                        if (callNum == 1) {
-                            return new ResponseEntity<>(objectMapper.writeValueAsString(Map.of("stop_reason", "max_tokens",
-                                    "usage", Map.of("input_tokens", 500, "output_tokens", 8192),
-                                    "content", List.of(Map.of("type", "text", "text", "{\"mcqs\":[{\"questionText\":\"Truncated")))), HttpStatus.OK);
-                        }
-                        String json = body.contains("generate 6") ? validBatch6 : validBatch12;
-                        return new ResponseEntity<>(objectMapper.writeValueAsString(Map.of("stop_reason", "end_turn",
-                                "content", List.of(Map.of("type", "text", "text", "```json\n" + json + "\n```")))), HttpStatus.OK);
-                    });
-
+            when(deepSeek.isConfigured()).thenReturn(true);
+            when(deepSeek.getModel()).thenReturn(DeepSeekClient.DEFAULT_MODEL);
+            when(deepSeek.callChatDetailed(anyString(), anyString(), anyInt())).thenAnswer(inv -> {
+                String body = inv.getArgument(0).toString() + inv.getArgument(1);
+                if (body.contains("verifiedMcqIndices")) {
+                    return new ClaudeClient.ClaudeMessageResponse(pass2Json, "stop", 0, 0);
+                }
+                if (body.contains("blind multiple-choice")) {
+                    return new ClaudeClient.ClaudeMessageResponse("{\"answers\":[]}", "stop", 0, 0);
+                }
+                if (pass1Calls.incrementAndGet() == 1) {
+                    return new ClaudeClient.ClaudeMessageResponse("{\"mcqs\":[", "max_tokens", 500, 8192);
+                }
+                String json = body.contains("generate 6") ? validBatch6 : validBatch12;
+                return new ClaudeClient.ClaudeMessageResponse(json, "stop", 0, 0);
+            });
             Episode epVtt = episodeRepository.save(new Episode(course, 84, "Long VTT Ep", "vid84_longvtt", 4080));
             Map<String, Object> uploadBody = Map.of("playlistId", course.getId(), "confirmSave", true,
                     "files", List.of(Map.of("filename", "vid84_longvtt.vtt", "content", longVtt)));
@@ -197,23 +190,22 @@ class Phase8PipelineV2IntegrationTest {
 
             List<Integer> progressPoints = new ArrayList<>();
             CrossModelQuizPipelineService.PipelineResult res = pipelineService.executePipeline(
-                    epVtt.getId(), "claude", null, false, "MANUAL", (stage, pct) -> progressPoints.add(pct));
+                    epVtt.getId(), "deepseek", null, false, "MANUAL", (stage, pct) -> progressPoints.add(pct));
             assertThat(geminiCalls.get()).isEqualTo(1);
             assertThat(progressPoints).isNotEmpty().endsWith(100);
             assertThat(res.savedMcqs()).isGreaterThanOrEqualTo(10);
             assertThat(res.savedOpenQuestions()).isGreaterThanOrEqualTo(1);
 
-            when(mockClaudeRt.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                    .thenAnswer(inv -> { throw new AssertionError("Simulated fatal Throwable in Claude worker"); });
+            doThrow(new AssertionError("Simulated fatal Throwable in DeepSeek worker"))
+                    .when(deepSeek).callChatDetailed(anyString(), anyString(), anyInt());
             Episode epErr = episodeRepository.save(new Episode(course, 85, "Throwable Ep", "vid85_throw", 600));
             String errTranscript = "محاضرة قصيرة حول تاريخ العلوم في الحواضر الإسلامية.";
-            GenerationJob errJob = generationJobService.enqueueJob(epErr.getId(), "claude-sonnet-5-5", errTranscript, false);
+            GenerationJob errJob = generationJobService.enqueueJob(epErr.getId(), "deepseek-flash", errTranscript, false);
             GenerationJob finishedErrJob = generationJobService.awaitJob(errJob.getId(), 5000);
             assertThat(finishedErrJob.getStatus()).isEqualTo("FAILED");
             assertThat(finishedErrJob.getSanitizedError()).contains("Simulated fatal Throwable");
         } finally {
             geminiTextClient.setRestTemplate(origGeminiRt);
-            claudeClient.setRestTemplate(origClaudeRt);
         }
     }
 

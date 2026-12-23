@@ -3,20 +3,11 @@
     'use strict';
 
     function findNextReadyEpisode(episodes, currentEpisode) {
-        if (!Array.isArray(episodes) || episodes.length === 0) return null;
-        const currentId = currentEpisode ? currentEpisode.id : null;
-        const startIdx = currentId != null ? episodes.findIndex(function (e) { return e.id === currentId; }) : -1;
-
-        for (let pass = 0; pass < 2; pass++) {
-            for (let offset = 1; offset <= episodes.length; offset++) {
-                const idx = ((startIdx >= 0 ? startIdx : -1) + offset) % episodes.length;
-                const cand = episodes[idx];
-                if (!cand || cand.id === currentId || cand.locked || !cand.quizReady) continue;
-                if (pass === 0 && cand.passed) continue;
-                return cand;
-            }
-        }
-        return null;
+        if (!Array.isArray(episodes) || !currentEpisode) return null;
+        const start = episodes.findIndex(ep => ep && ep.id === currentEpisode.id);
+        if (start < 0) return null;
+        return episodes.slice(start + 1).find(ep => ep && ep.id !== currentEpisode.id
+            && !ep.locked && ep.quizReady && !ep.passed && ep.status !== 'PASSED') || null;
     }
 
     function buildEmptyStateCard(currentEpisode, episodes, onSelectEpisode, buttonId) {
@@ -33,7 +24,7 @@
         desc.className = 'quiz-empty-desc';
         desc.textContent = nextReady
             ? 'Your watch progress for this episode is saved. You can jump straight to the next episode that already has a ready quiz.'
-            : 'Questions for this episode are still being prepared. Check back shortly.';
+            : 'Your quiz is being prepared automatically — check back shortly.';
         box.appendChild(desc);
 
         if (nextReady && typeof onSelectEpisode === 'function') {
@@ -43,10 +34,29 @@
             btn.className = 'btn-primary';
             btn.textContent = 'Jump to Ep. ' + nextReady.episodeNumber + ' Quiz ➔';
             btn.addEventListener('click', function () {
+                if (findNextReadyEpisode(episodes, currentEpisode) !== nextReady) return;
                 onSelectEpisode(nextReady);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             });
             box.appendChild(btn);
+        } else {
+            const check = document.createElement('button');
+            check.type = 'button';
+            check.className = 'btn-primary';
+            check.textContent = 'Check again';
+            check.addEventListener('click', async () => {
+                check.disabled = true;
+                try {
+                    if (currentEpisode.watchStatus?.quizUnlocked || currentEpisode.passed) {
+                        await fetchQuiz(currentEpisode.id);
+                    } else {
+                        await fetchEpisodes();
+                    }
+                } finally {
+                    check.disabled = false;
+                }
+            });
+            box.appendChild(check);
         }
 
         return box;

@@ -30,8 +30,7 @@
             roBox.textContent = '';
             [
                 ['Daily AI Call Cap', String(ro.dailyCallCap || 150)],
-                ['Claude API', ro.claudeConfigured ? 'Configured' : 'Not set'],
-                ['DeepSeek Fallback', ro.deepseekConfigured ? 'Configured' : 'Not set'],
+                ['DeepSeek API', ro.deepseekConfigured ? 'Configured' : 'Not set'],
                 ['Gemini API', ro.geminiConfigured ? 'Configured' : 'Not set'],
                 ['Effective Auto-Generation', ro.autoGenerateEffective ? 'Active' : 'Paused']
             ].forEach(([k, v]) => {

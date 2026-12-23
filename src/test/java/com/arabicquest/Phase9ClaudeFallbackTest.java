@@ -92,7 +92,7 @@ class Phase9ClaudeFallbackTest {
     }
 
     @Test
-    void claudeHttp400OutOfCreditsFallsBackToGeminiOnStoredVttAndSavesMcqsAndOpenQuestions() {
+    void legacyClaudeSelectionUsesGeminiOnStoredVttWithoutCallingClaude() {
         assertThat(claudeClient.isConfigured()).isTrue();
         assertThat(geminiTextClient.isConfigured()).isTrue();
         assertThat(geminiTextClient.getModel()).isEqualTo("gemini-3.8-flash");
@@ -136,7 +136,7 @@ class Phase9ClaudeFallbackTest {
         CrossModelQuizPipelineService.PipelineResult result = pipelineService.executePipeline(
                 ep1.getId(), "claude", null, false, "MANUAL", null);
 
-        assertThat(claudeCalls.get()).isEqualTo(1);
+        assertThat(claudeCalls.get()).isZero();
         assertThat(geminiCalls.get()).isGreaterThanOrEqualTo(3);
         assertThat(pass1GeminiBody.get()).isNotNull()
                 .contains("<episode_transcript>")
@@ -165,7 +165,7 @@ class Phase9ClaudeFallbackTest {
     }
 
     @Test
-    void pass2AndPass3ClaudeBillingQuotaErrorsFallBackToGemini_andBothUnavailableFailsCleanly() {
+    void legacyKeyIsIgnoredInVerificationAndBlindTestsAndGeminiFailureIsClear() {
         assertThat(PipelineModelFallbackHelper.isClaudeFallbackError(
                 new AiProviderClientException(400, "Claude API returned HTTP 400: credit balance is too low"))).isTrue();
         assertThat(PipelineModelFallbackHelper.isClaudeFallbackError(
@@ -207,14 +207,14 @@ class Phase9ClaudeFallbackTest {
                     return ResponseEntity.ok(Phase5GeminiTestSupport.wrapGeminiText(objectMapper, pass1Json));
                 });
 
-        // Writer is explicitly Gemini, so Pass 2 verifier tries Claude first, fails with 403 billing turned off, and falls back to Gemini
+        // A legacy API key must not become the verifier.
         CrossModelQuizPipelineService.PipelineResult pass2Res = pipelineService.executePipeline(
                 epPass2.getId(), "gemini", null, false, "MANUAL", null);
-        assertThat(claudePass2Calls.get()).isEqualTo(1);
+        assertThat(claudePass2Calls.get()).isZero();
         assertThat(pass2Res.savedMcqs()).isEqualTo(10);
         assertThat(pass2Res.savedOpenQuestions()).isEqualTo(1);
 
-        // Verify direct Pass 3 BlindTestService fallback when Claude fails with out-of-credits
+        // Verify Pass 3 ignores the retired provider
         AtomicBoolean geminiUnavail = new AtomicBoolean(false);
         AtomicBoolean claudeUnavail = new AtomicBoolean(false);
         CandidateMcq sampleMcq = new CandidateMcq("Why was Bayt al-Hikma founded?", QuestionType.REASONING, "بيت الحكمة", 45,
@@ -224,11 +224,11 @@ class Phase9ClaudeFallbackTest {
                         new CandidateOption("Silk taxation", false)));
         List<BlindTestService.BlindTestedCandidate> blindTested = blindTestService.runBlindTestForChunk(
                 List.of(sampleMcq), 1, true, geminiUnavail, claudeUnavail);
-        assertThat(claudeUnavail.get()).isTrue();
+        assertThat(claudePass2Calls.get()).isZero();
         assertThat(geminiUnavail.get()).isFalse();
         assertThat(blindTested).hasSize(1);
 
-        // Verify clean combined failure when both Claude and Gemini fail in the same job
+        // Surface the configured provider error
         Episode epBothFail = saveEpisodeWithStoredVtt(94, "Episode 94 Both Fail", "vid94_vtt04", 900);
         when(mockGeminiRt.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
                 .thenAnswer(inv -> {
@@ -240,9 +240,7 @@ class Phase9ClaudeFallbackTest {
 
         assertThatThrownBy(() -> pipelineService.executePipeline(epBothFail.getId(), "claude", null, false, "MANUAL", null))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Both Claude and Gemini are unavailable for this job")
-                .hasMessageContaining("Claude:")
-                .hasMessageContaining("Gemini:");
+                .hasMessageContaining("Gemini API returned HTTP 503");
     }
 
     private Episode saveEpisodeWithStoredVtt(int epNum, String title, String videoId, int durationSec) {

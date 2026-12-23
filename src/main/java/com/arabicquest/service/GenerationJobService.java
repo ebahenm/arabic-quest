@@ -28,35 +28,29 @@ public class GenerationJobService {
     public static final int MAX_AUTO_ATTEMPTS_PER_DAY = 3;
     public static final long STALE_JOB_TIMEOUT_MINUTES = 5;
     private static final Set<String> ACTIVE_STATUSES = Set.of("QUEUED", "RUNNING");
-
     private final GenerationJobRepository jobRepository;
     private final EpisodeRepository episodeRepository;
     private final CrossModelQuizPipelineService pipelineService;
     private final GeminiTextClient geminiTextClient;
-    private final ClaudeClient claudeClient;
     private final AiUsageGuard aiUsageGuard;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DeepSeekClient deepSeekClient;
-
     private final TransactionTemplate requiresNewTx;
     private final ExecutorService singleWorkerExecutor;
     private final ConcurrentHashMap<Long, CompletableFuture<GenerationJob>> jobFutures = new ConcurrentHashMap<>();
     private final Set<Long> cancelledJobIds = ConcurrentHashMap.newKeySet();
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
-
     @Value("${AUTO_QUIZ_GENERATION_ENABLED:${app.quiz.auto-generate-enabled:true}}")
     private boolean autoQuizGenerationEnabled = true;
-
     public GenerationJobService(
             GenerationJobRepository jobRepository, EpisodeRepository episodeRepository,
             CrossModelQuizPipelineService pipelineService, GeminiTextClient geminiTextClient,
-            ClaudeClient claudeClient, AiUsageGuard aiUsageGuard, TransactionTemplate transactionTemplate) {
+            AiUsageGuard aiUsageGuard, TransactionTemplate transactionTemplate) {
         this.jobRepository = jobRepository;
         this.episodeRepository = episodeRepository;
         this.pipelineService = pipelineService;
         this.geminiTextClient = geminiTextClient;
-        this.claudeClient = claudeClient;
         this.aiUsageGuard = aiUsageGuard;
         if (transactionTemplate.getTransactionManager() != null) {
             TransactionTemplate tx = new TransactionTemplate(transactionTemplate.getTransactionManager());
@@ -69,15 +63,12 @@ public class GenerationJobService {
                 1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(100),
                 r -> { Thread t = new Thread(r, "quiz-gen-worker-1"); t.setDaemon(true); return t; });
     }
-
     @PreDestroy
     public void shutdown() {
         singleWorkerExecutor.shutdownNow();
     }
-
     public void setAutoQuizGenerationEnabled(boolean enabled) { this.autoQuizGenerationEnabled = enabled; }
     public boolean isAutoQuizGenerationEnabled() { return autoQuizGenerationEnabled; }
-
     public int recoverStaleRunningJobs() {
         try {
             Integer count = requiresNewTx.execute(st -> {
@@ -100,11 +91,9 @@ public class GenerationJobService {
             return 0;
         }
     }
-
     public int expireStaleActiveJobs() {
         return expireStaleActiveJobs(LocalDateTime.now().minusMinutes(STALE_JOB_TIMEOUT_MINUTES));
     }
-
     public int expireStaleActiveJobs(LocalDateTime cutoff) {
         Integer expiredCount = requiresNewTx.execute(st -> {
             List<GenerationJob> active = jobRepository.findByStatusIn(ACTIVE_STATUSES);
@@ -131,7 +120,6 @@ public class GenerationJobService {
         });
         return expiredCount != null ? expiredCount : 0;
     }
-
     public GenerationJob cancelJob(Long jobId) {
         cancelledJobIds.add(jobId);
         CompletableFuture<GenerationJob> f = jobFutures.remove(jobId);
@@ -149,7 +137,6 @@ public class GenerationJobService {
             return jobRepository.save(job);
         });
     }
-
     public boolean canTriggerAutoGenerationToday(Long episodeId) {
         if (!autoQuizGenerationEnabled || episodeId == null || aiUsageGuard.isGlobalCallCapReached()) return false;
         long attemptsToday = jobRepository.countAutoAttemptsSince(episodeId, LocalDate.now().atStartOfDay());
@@ -159,23 +146,19 @@ public class GenerationJobService {
     public GenerationJob enqueueJob(Long episodeId, String writerModel, String optionalTranscript, boolean autoTriggered) {
         expireStaleActiveJobs();
         aiUsageGuard.assertGlobalCallCapAvailable();
-        if (autoTriggered && !canTriggerAutoGenerationToday(episodeId)) {
-            throw new IllegalStateException("Daily auto-generation limit (3 attempts/day) reached for episode " + episodeId);
-        }
-        Long existingActiveJobId = requiresNewTx.execute(st -> {
-            List<GenerationJob> active = jobRepository.findByEpisodeIdAndStatusInOrderByCreatedAtDesc(episodeId, ACTIVE_STATUSES);
-            return active.isEmpty() ? null : active.get(0).getId();
-        });
-        if (existingActiveJobId != null) {
-            throw new DuplicateEpisodeJobException(
-                    "A generation job is already QUEUED or RUNNING for episode " + episodeId, existingActiveJobId);
-        }
         GenerationJob created = requiresNewTx.execute(st -> {
-            Episode ep = episodeRepository.findById(episodeId)
+            Episode ep = episodeRepository.lockForGeneration(episodeId)
                     .orElseThrow(() -> new IllegalArgumentException("Episode not found"));
-            String defaultModel = claudeClient.isConfigured() ? claudeClient.getModel()
-                    : (deepSeekClient != null && deepSeekClient.isConfigured() ? deepSeekClient.getModel() : geminiTextClient.getModel());
-            String model = (writerModel != null && !writerModel.isBlank()) ? writerModel.trim() : defaultModel;
+            var active = jobRepository.findByEpisodeIdAndStatusInOrderByCreatedAtDesc(episodeId, ACTIVE_STATUSES);
+            if (!active.isEmpty()) {
+                throw new DuplicateEpisodeJobException(
+                        "A generation job is already QUEUED or RUNNING for episode " + episodeId, active.get(0).getId());
+            }
+            if (autoTriggered && !canTriggerAutoGenerationToday(episodeId)) {
+                throw new IllegalStateException("Daily auto-generation limit (3 attempts/day) reached for episode " + episodeId);
+            }
+            String model = PipelineModelRouter.resolveProviders(autoTriggered ? null : writerModel,
+                    null, geminiTextClient, deepSeekClient).writerModelName();
             GenerationJob job = new GenerationJob(ep, model, autoTriggered);
             return jobRepository.save(job);
         });
@@ -192,19 +175,16 @@ public class GenerationJobService {
         }
         return getJobOrThrow(jobId);
     }
-
     public GenerationJob getJobOrThrow(Long jobId) {
         expireStaleActiveJobs();
         return jobRepository.findByIdWithEpisode(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("Generation job not found: " + jobId));
     }
-
     public GenerationJobStatusProjection getJobStatusOrThrow(Long jobId) {
         expireStaleActiveJobs();
         return jobRepository.findStatusById(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("Generation job not found: " + jobId));
     }
-
     public Map<String, Object> toJobDto(GenerationJob job) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("jobId", job.getId());
@@ -234,6 +214,10 @@ public class GenerationJobService {
         });
         if (running == null || !"RUNNING".equals(running.getStatus())) return running;
         try {
+            if (running.isAutoTriggered() && !geminiTextClient.isConfigured()
+                    && (deepSeekClient == null || !deepSeekClient.isConfigured())) {
+                throw new IllegalStateException("No quiz provider configured. Set DEEPSEEK_API_KEY or GEMINI_API_KEY.");
+            }
             CrossModelQuizPipelineService.PipelineResult result = pipelineService.executePipeline(
                     running.getEpisode().getId(), running.getWriterModel(), optionalTranscript,
                     running.isAutoTriggered(), running.isAutoTriggered() ? "AUTO" : "MANUAL",
@@ -242,7 +226,8 @@ public class GenerationJobService {
                 GenerationJob j = jobRepository.findByIdWithEpisode(jobId).orElseThrow();
                 if (cancelledJobIds.contains(jobId) || "FAILED".equals(j.getStatus())) return j;
                 LocalDateTime now = LocalDateTime.now();
-                j.setStatus("DONE"); j.setStage("COMPLETED"); j.setProgress(100);
+                j.setStatus("DONE"); j.setProgress(100);
+                j.setStage(result.needsReview() || !result.autoApproved() ? "NEEDS_REVIEW" : "COMPLETED");
                 j.setSavedCount(result.savedMcqs()); j.setCompletedAt(now); j.setUpdatedAt(now);
                 return jobRepository.save(j);
             });
@@ -250,7 +235,7 @@ public class GenerationJobService {
             String rawMsg = (t.getMessage() != null && !t.getMessage().isBlank())
                     ? t.getMessage() : t.getClass().getSimpleName();
             String sanitized = AiErrorSanitizer.sanitizeText(
-                    rawMsg, geminiTextClient.getApiKey(), claudeClient.getApiKey());
+                    rawMsg, geminiTextClient.getApiKey());
             log.warn("Generation job #{} failed: {}", jobId, sanitized);
             if (!cancelledJobIds.contains(jobId) && eventPublisher != null) {
                 try {
@@ -277,7 +262,6 @@ public class GenerationJobService {
             jobFutures.remove(jobId);
         }
     }
-
     public void updateJobStage(Long jobId, String stage, int progress) {
         if (cancelledJobIds.contains(jobId)) return;
         requiresNewTx.executeWithoutResult(st -> {
@@ -290,7 +274,6 @@ public class GenerationJobService {
             });
         });
     }
-
     public static class DuplicateEpisodeJobException extends RuntimeException {
         private final Long activeJobId;
         public DuplicateEpisodeJobException(String message) { this(message, null); }

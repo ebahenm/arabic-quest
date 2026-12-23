@@ -1,4 +1,4 @@
-// Routes Pass 1/2/3 calls across Claude, Gemini, and optional DeepSeek with cross-model pairing and blind compare plans.
+// Select DeepSeek and Gemini for writing, verification and blind comparison.
 package com.arabicquest.service;
 
 import com.arabicquest.service.ClaudeClient.ClaudeMessageResponse;
@@ -30,38 +30,11 @@ public final class PipelineModelRouter {
             ClaudeClient claudeClient,
             GeminiTextClient geminiTextClient,
             DeepSeekClient deepSeekClient) {
-        boolean claudeOn = claudeClient != null && claudeClient.isConfigured();
         boolean geminiOn = geminiTextClient != null && geminiTextClient.isConfigured();
         boolean deepSeekOn = deepSeekClient != null && deepSeekClient.isConfigured();
-
-        String req = requestedWriter != null ? requestedWriter.trim().toLowerCase(Locale.ROOT) : "";
-        String writer;
-        if (req.contains(DEEPSEEK) && deepSeekOn) {
-            writer = DEEPSEEK;
-        } else if (req.contains(GEMINI) && geminiOn) {
-            writer = GEMINI;
-        } else if (req.contains(CLAUDE) && claudeOn) {
-            writer = CLAUDE;
-        } else if (claudeOn) {
-            writer = CLAUDE;
-        } else if (deepSeekOn) {
-            writer = DEEPSEEK;
-        } else if (geminiOn) {
-            writer = GEMINI;
-        } else {
-            writer = GEMINI;
-        }
-
-        // Always pick a DIFFERENT verifier provider whenever 2+ providers are configured
-        String verifier;
-        if (DEEPSEEK.equals(writer)) {
-            verifier = claudeOn ? CLAUDE : (geminiOn ? GEMINI : DEEPSEEK);
-        } else if (GEMINI.equals(writer)) {
-            verifier = claudeOn ? CLAUDE : (deepSeekOn ? DEEPSEEK : GEMINI);
-        } else {
-            verifier = geminiOn ? GEMINI : (deepSeekOn ? DEEPSEEK : CLAUDE);
-        }
-
+        String request = Objects.toString(requestedWriter, "").toLowerCase(Locale.ROOT);
+        String writer = deepSeekOn && !(request.contains(GEMINI) && geminiOn) ? DEEPSEEK : GEMINI;
+        String verifier = deepSeekOn && geminiOn ? (writer.equals(DEEPSEEK) ? GEMINI : DEEPSEEK) : writer;
         return new ProviderPlan(
                 writer,
                 verifier,
@@ -84,7 +57,6 @@ public final class PipelineModelRouter {
             int geminiOnlyMaxAttempts,
             long backoffBaseMs) {
         AtomicBoolean gemUnavail = geminiUnavailable != null ? geminiUnavailable : new AtomicBoolean(false);
-        AtomicBoolean cldUnavail = claudeUnavailable != null ? claudeUnavailable : new AtomicBoolean(false);
         AtomicBoolean dsUnavail = deepSeekUnavailable != null ? deepSeekUnavailable : new AtomicBoolean(false);
 
         boolean dsConfigured = deepSeekClient != null && deepSeekClient.isConfigured();
@@ -99,26 +71,21 @@ public final class PipelineModelRouter {
                 }
                 dsUnavail.set(true);
                 log.warn("DeepSeek call failed ({}); marking DeepSeek unavailable for job and falling back.", dsEx.getMessage());
-                boolean claudeOn = claudeClient != null && claudeClient.isConfigured() && !cldUnavail.get();
-                boolean geminiOn = geminiTextClient != null && geminiTextClient.isConfigured() && !gemUnavail.get();
-                if (!claudeOn && !geminiOn) {
+                if (geminiTextClient == null || !geminiTextClient.isConfigured() || gemUnavail.get()) {
                     throw (dsEx instanceof RuntimeException re) ? re : new IllegalStateException(dsEx);
                 }
-                return PipelineModelFallbackHelper.callModelDetailed(
-                        claudeClient, geminiTextClient, claudeOn, gemUnavail, cldUnavail,
-                        systemPrompt, userPrompt, maxTokens, geminiOnlyMaxAttempts, backoffBaseMs);
             }
         }
 
-        boolean preferClaude = CLAUDE.equals(preferredProvider);
         try {
             return PipelineModelFallbackHelper.callModelDetailed(
-                    claudeClient, geminiTextClient, preferClaude, gemUnavail, cldUnavail,
-                    systemPrompt, userPrompt, maxTokens, geminiOnlyMaxAttempts, backoffBaseMs);
+                    null, geminiTextClient, false, gemUnavail, null,
+                    systemPrompt, userPrompt, maxTokens, dsAvailable ? 1 : geminiOnlyMaxAttempts, backoffBaseMs);
         } catch (RuntimeException primaryEx) {
-            if (primaryEx instanceof AiUsageGuard.AiCostCapExceededException || !dsAvailable) {
+            if (primaryEx instanceof AiUsageGuard.AiCostCapExceededException || !dsAvailable || dsUnavail.get()) {
                 throw primaryEx;
             }
+            gemUnavail.set(true);
             log.warn("Primary providers failed ({}); falling back to DeepSeek ({}).",
                     primaryEx.getMessage(), deepSeekClient.getModel());
             try {
@@ -141,14 +108,8 @@ public final class PipelineModelRouter {
         if (DEEPSEEK.equals(plannedProvider) && !isTrue(deepSeekUnavailable)) {
             return modelNameFor(DEEPSEEK, claudeClient, geminiTextClient, deepSeekClient);
         }
-        if (CLAUDE.equals(plannedProvider) && !isTrue(claudeUnavailable)) {
-            return modelNameFor(CLAUDE, claudeClient, geminiTextClient, deepSeekClient);
-        }
         if (GEMINI.equals(plannedProvider) && !isTrue(geminiUnavailable)) {
             return modelNameFor(GEMINI, claudeClient, geminiTextClient, deepSeekClient);
-        }
-        if (claudeClient != null && claudeClient.isConfigured() && !isTrue(claudeUnavailable)) {
-            return claudeClient.getModel();
         }
         if (geminiTextClient != null && geminiTextClient.isConfigured() && !isTrue(geminiUnavailable)) {
             return geminiTextClient.getModel();
@@ -161,7 +122,7 @@ public final class PipelineModelRouter {
 
     public static List<Map.Entry<String, String>> buildBlindComparePlan(
             DeepSeekClient deepSeekClient, SecureRandom random) {
-        List<String> writers = new ArrayList<>(List.of(CLAUDE, GEMINI));
+        List<String> writers = new ArrayList<>(List.of(GEMINI));
         if (deepSeekClient != null && deepSeekClient.isConfigured()) {
             writers.add(DEEPSEEK);
         }
@@ -177,7 +138,6 @@ public final class PipelineModelRouter {
     public static String modelNameFor(
             String provider, ClaudeClient claude, GeminiTextClient gemini, DeepSeekClient deepSeek) {
         if (DEEPSEEK.equals(provider) && deepSeek != null) return deepSeek.getModel();
-        if (CLAUDE.equals(provider) && claude != null) return claude.getModel();
         return gemini != null ? gemini.getModel() : GeminiTextClient.DEFAULT_GEMINI_MODEL;
     }
 

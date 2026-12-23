@@ -12,6 +12,10 @@ import java.util.Optional;
 
 @Repository
 public interface EpisodeRepository extends JpaRepository<Episode, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Episode e where e.id = :episodeId")
+    Optional<Episode> lockForGeneration(@Param("episodeId") Long episodeId);
+
     List<Episode> findByPlaylistIdOrderByEpisodeNumberAsc(Long playlistId);
     Optional<Episode> findByPlaylistIdAndEpisodeNumber(Long playlistId, Integer episodeNumber);
     Optional<Episode> findByPlaylistIdAndYoutubeVideoId(Long playlistId, String youtubeVideoId);

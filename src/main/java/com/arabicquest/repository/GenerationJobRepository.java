@@ -49,7 +49,7 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, Lo
 
     @Query("SELECT j.id AS id, j.episode.id AS episodeId, j.episode.title AS episodeTitle, " +
            "j.episode.episodeNumber AS episodeNumber, j.status AS status, j.stage AS stage, " +
-           "j.progress AS progress, j.sanitizedError AS sanitizedError, j.createdAt AS createdAt " +
+           "j.progress AS progress, j.sanitizedError AS sanitizedError, j.createdAt AS createdAt, j.updatedAt AS updatedAt " +
            "FROM GenerationJob j ORDER BY j.createdAt DESC, j.id DESC")
     List<GenerationJobBoardRow> findRecentBoard(org.springframework.data.domain.Pageable pageable);
 

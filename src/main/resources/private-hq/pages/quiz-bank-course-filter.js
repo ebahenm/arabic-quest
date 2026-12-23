@@ -1,4 +1,4 @@
-// Organizes the Quiz Bank tab by Course: filters Episode Search, Select Episode, Transcript Upload, and Next-5 Queue by selected course, and defaults writer to DeepSeek when Claude is unset.
+// Organizes the Quiz Bank tab by Course: filters Episode Search, Select Episode, Transcript Upload, and Next-5 Queue by selected course.
 (function () {
     'use strict';
 
@@ -88,27 +88,6 @@
         if (searchInput) searchInput.value = '';
     }
 
-    async function syncDefaultWriterModel() {
-        try {
-            const res = await fetch('/api/admin/workspace/settings/runtime', { headers: authHeaders() });
-            if (!res.ok) return;
-            const data = await res.json();
-            const ro = data.readOnlyConfig || {};
-            if (ro.deepseekConfigured && !ro.claudeConfigured) {
-                const writerSel = document.getElementById('ai-writer-model');
-                if (writerSel) {
-                    const hasDs = Array.from(writerSel.options).some(o => o.value.toLowerCase().indexOf('deepseek') !== -1);
-                    if (hasDs) {
-                        const dsOpt = Array.from(writerSel.options).find(o => o.value.toLowerCase().indexOf('deepseek') !== -1);
-                        if (dsOpt) {
-                            writerSel.value = dsOpt.value;
-                            writerSel.dispatchEvent(new Event('change'));
-                        }
-                    }
-                }
-            }
-        } catch (_) { /* ignore */ }
-    }
 
     async function loadCourses() {
         const sel = document.getElementById('qbank-course-filter');
@@ -172,7 +151,6 @@
         });
         setTimeout(() => {
             loadCourses();
-            syncDefaultWriterModel();
         }, 450);
     }
 
