@@ -20,7 +20,7 @@ public class LibraryImportService {
     public record Prepared(List<Chapter> chapters, List<String> chunks,
                            Map<String, List<Integer>> index, int strippedTags) {}
 
-    public Prepared prepare(String filename, byte[] input) {
+    java.util.stream.Stream<LibraryMarkup.Clean> pages(String filename, byte[] input) {
         if (filename == null || filename.contains("/") || filename.contains("\\") || filename.contains("..")
                 || filename.indexOf('\0') >= 0 || filename.contains(":")) {
             throw new IllegalArgumentException("Unsafe book filename.");
@@ -35,12 +35,14 @@ public class LibraryImportService {
             throw new IllegalArgumentException("Only EPUB, HTML and Markdown are supported.");
         }
         List<byte[]> sources = epub ? new LibraryEpub().chapters(input) : List.of(input);
+        return sources.stream().map(this::decode)
+                .map(text -> markdown ? RENDERER.render(MARKDOWN.parse(text)) : text)
+                .map(LibraryMarkup::clean);
+    }
+
+    public Prepared prepare(String filename, byte[] input) {
         Assembly book = new Assembly();
-        for (byte[] source : sources) {
-            String html = decode(source);
-            if (markdown) html = RENDERER.render(MARKDOWN.parse(html));
-            book.add(LibraryMarkup.clean(html));
-        }
+        pages(filename, input).forEachOrdered(book::add);
         if (book.chapters.isEmpty()) throw new IllegalArgumentException("No readable book text.");
         return new Prepared(List.copyOf(book.chapters), List.copyOf(book.chunks),
                 book.index.postings(), book.stripped);

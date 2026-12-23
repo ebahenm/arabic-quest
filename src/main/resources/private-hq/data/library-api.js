@@ -14,11 +14,14 @@ async function request(path = '', method = 'GET', body) {
 }
 
 export const dashboard = () => request();
-export function preview(file) {
+function manuscript(path, file) {
   const form = new FormData();
   form.append('file', file);
-  return request('/preview', 'POST', form);
+  return request(path, 'POST', form);
 }
+
+export const preview = file => manuscript('/preview', file);
+export const suggest = file => manuscript('/suggest-metadata', file);
 
 export function upload(file, book) {
   const form = new FormData();

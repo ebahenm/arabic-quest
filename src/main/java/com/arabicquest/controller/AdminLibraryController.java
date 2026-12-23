@@ -4,6 +4,7 @@ package com.arabicquest.controller;
 import com.arabicquest.model.User;
 import com.arabicquest.repository.UserRepository;
 import com.arabicquest.service.LibraryAdminService;
+import com.arabicquest.service.LibraryMetadataService;
 import com.arabicquest.service.LibraryAdminService.*;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,8 +20,10 @@ import java.util.*;
 public class AdminLibraryController {
     private final LibraryAdminService library;
     private final UserRepository users;
+    private final LibraryMetadataService metadata;
 
-    public AdminLibraryController(LibraryAdminService library, UserRepository users) {
+    public AdminLibraryController(LibraryAdminService library, UserRepository users, LibraryMetadataService metadata) {
+        this.metadata = metadata;
         this.library = library;
         this.users = users;
     }
@@ -37,6 +40,12 @@ public class AdminLibraryController {
     @PostMapping(value = "/preview", consumes = "multipart/form-data")
     public Preview preview(Authentication auth, @RequestPart("file") MultipartFile file) throws IOException {
         return library.preview(actor(auth), file.getOriginalFilename(), file.getBytes());
+    }
+
+    @PostMapping(value = "/suggest-metadata", consumes = "multipart/form-data")
+    public LibraryMetadataService.Suggestion suggest(Authentication auth, @RequestPart("file") MultipartFile file)
+            throws IOException {
+        return metadata.suggest(actor(auth), file.getOriginalFilename(), file.getBytes());
     }
 
     @PostMapping(value = "/drafts", consumes = "multipart/form-data")

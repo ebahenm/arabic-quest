@@ -41,14 +41,20 @@ export function panel(home) {
   const category = input('category', 120);
   category.setAttribute('list','categories');
   form.append(element('h3','Book details'),field('Title',input('title',300)),field('Author',input('author',200)),
-    field('Category', category),categories);
+    field('Category', category),categories,
+    field('Introduction (optional)',element('textarea',null,{
+      id:'introduction',maxlength:900,rows:4,lang:'ar',dir:'auto'
+    })));
   const art = element('aside');
   art.append(element('div', null, {id:'cover',lang:'ar',dir:'rtl'}),element('small','Live cover'));
   layout.append(form,art);
   const files = element('div', null, {id:'files'});
   const file = element('input', null, {type:'file',id:'file',accept:'.epub,.html,.htm,.md,.markdown',disabled:''});
-  files.append(element('h3','Manuscript'),element('p',null,{id:'storage'}),
-    field('EPUB, HTML or Markdown · up to 16 MiB',file),button('preview','Preview sanitized text'),
+  const tools = element('div',null,{class:'bar'});
+  tools.append(button('preview','Preview sanitized text'),button('suggest','Suggest title & intro with AI'));
+  files.append(element('h3','Upload a book from this device'),element('p',null,{id:'storage',hidden:''}),
+    field('EPUB, HTML or Markdown · up to 16 MiB',file),tools,
+    element('small','Preview before saving. Only the AI button sends the first 1,200 words or fewer to DeepSeek. Review suggestions before saving a draft.'),
     element('p',null,{id:'report'}),element('blockquote',null,{dir:'auto',id:'sample',hidden:''}));
   const gate = element('div', null, {id:'gate'});
   const license = element('select',null,{id:'licenseType'});
@@ -64,7 +70,7 @@ export function panel(home) {
     attestation,element('p',null,{id:'hint'}));
   const actions = element('div',null,{class:'bar'});
   actions.append(button('save','Save draft'),button('publish','Publish edition'));
-  editor.append(layout,files,gate,actions);
+  editor.append(files,layout,gate,actions);
   shell.append(summary,stats,popular,toolbar,editor,element('p',null,{role:'status',id:'status'}));
   root.append(shell);
   return root;

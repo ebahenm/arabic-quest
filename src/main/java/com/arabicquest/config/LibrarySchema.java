@@ -1,4 +1,4 @@
-// Install only new library tables on H2 and PostgreSQL. Book bodies and indexes stay in object storage.
+// Install additive library schema changes on H2 and PostgreSQL. Book bodies stay in object storage.
 package com.arabicquest.config;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,6 +29,7 @@ final class LibrarySchema {
                     AND license_verified_by_admin))
             )
             """);
+        db.execute("ALTER TABLE library_book ADD COLUMN IF NOT EXISTS introduction VARCHAR(900)");
         db.execute("""
             CREATE TABLE IF NOT EXISTS library_chapter (
                 book_id VARCHAR(36) NOT NULL REFERENCES library_book(id),
