@@ -36,3 +36,20 @@ test('no jump button when only passed quizzes are available', async () => {
     await buttons[0].click();
     assert.ok(refreshed);
 });
+
+test('check again reloads the same quiz even when the old watch status was stale', async () => {
+    let check, requested;
+    globalThis.document = {createElement() {
+        return {appendChild() {}, addEventListener(_, handler) { check = handler; }};
+    }};
+    globalThis.currentEpisode = current;
+    globalThis.fetchEpisodes = async () => {};
+    globalThis.fetchQuiz = async id => { requested = id; };
+    renderIntoContainer({appendChild() {}}, current, [...passed, current], assert.fail);
+    await check();
+    assert.equal(requested, 3);
+    requested = null;
+    globalThis.currentEpisode = next;
+    await check();
+    assert.equal(requested, null);
+});

@@ -1,4 +1,4 @@
-// Persists pipeline MCQs/open questions with AutoApprovalPolicy status, verifier metadata, and Compare Models selection.
+// Save structurally checked quiz questions and preserve blind comparison sets for explicit selection.
 package com.arabicquest.service;
 
 import com.arabicquest.model.*;
@@ -20,6 +20,7 @@ public class PipelinePersistenceHelper {
     private final QuizRepository quizRepository;
     private final QuestionRepository questionRepository;
     private final OpenQuestionRepository openQuestionRepository;
+    private final GeneratedQuizApproval approval;
     private final AutoApprovalPolicy autoApprovalPolicy;
     private final TransactionTemplate transactionTemplate;
 
@@ -28,25 +29,26 @@ public class PipelinePersistenceHelper {
             QuizRepository quizRepository,
             QuestionRepository questionRepository,
             OpenQuestionRepository openQuestionRepository,
-            AutoApprovalPolicy autoApprovalPolicy,
+            GeneratedQuizApproval approval, AutoApprovalPolicy autoApprovalPolicy,
             TransactionTemplate transactionTemplate) {
         this.episodeRepository = episodeRepository;
         this.quizRepository = quizRepository;
         this.questionRepository = questionRepository;
         this.openQuestionRepository = openQuestionRepository;
+        this.approval = approval;
         this.autoApprovalPolicy = autoApprovalPolicy;
         this.transactionTemplate = transactionTemplate;
     }
+
+    public boolean autoApprove() { return approval.enabled(); }
 
     public record PersistableOpen(CandidateOpen candidate, boolean pass2Parsed) {}
     public record PersistOutcome(int savedMcqs, int approvedMcqs, int savedOpens, boolean anyApproved) {}
 
     public PersistOutcome persistResultsTransactionally(
             Long episodeId,
-            boolean autoTriggered,
             boolean episodeNeedsReview,
             List<BlindTestedCandidate> selectedMcqs,
-            Map<Integer, Boolean> pass2ParsedByChunk,
             List<PersistableOpen> opens,
             String source,
             String writerModel,
@@ -54,8 +56,8 @@ public class PipelinePersistenceHelper {
         boolean singleModel = autoApprovalPolicy.isSingleModel(writerModel, verifierModel);
         PersistOutcome result = transactionTemplate.execute(st -> {
             Episode episode = episodeRepository.findById(episodeId).orElseThrow();
-            if (episodeNeedsReview) {
-                episode.setNeedsReview(true);
+            if (episode.isNeedsReview() != episodeNeedsReview) {
+                episode.setNeedsReview(episodeNeedsReview);
                 episodeRepository.save(episode);
             }
             Quiz quiz = quizRepository.findByEpisodeId(episodeId).orElseGet(() -> quizRepository.save(new Quiz(episode)));
@@ -66,15 +68,8 @@ public class PipelinePersistenceHelper {
             for (BlindTestedCandidate btc : selectedMcqs) {
                 CandidateMcq c = btc.candidate();
                 if (c.type() == QuestionType.VOCABULARY && ++vocabCount > 2) continue;
-                boolean chunkPass2Parsed = pass2ParsedByChunk.getOrDefault(btc.chunkIndex(), false);
-                QuestionStatus status = autoApprovalPolicy.decideMcqStatus(
-                        autoTriggered, chunkPass2Parsed, c, btc.survivedBlindTest(),
-                        episodeNeedsReview, writerModel, verifierModel);
-
                 Question q = new Question(quiz, c.questionText(), order++);
                 q.setType(c.type() != null ? c.type() : QuestionType.REASONING);
-                q.setStatus(status);
-                q.setActive(status == QuestionStatus.APPROVED);
                 q.setEvidence(c.evidence());
                 q.setEvidenceTimestamp(c.evidenceTimestamp());
                 q.setChunkIndex(btc.chunkIndex());
@@ -84,15 +79,15 @@ public class PipelinePersistenceHelper {
                 for (CandidateOption co : c.options()) {
                     q.getOptions().add(new QuestionOption(q, co.optionText(), co.isCorrect()));
                 }
+                approval.apply(q, source);
                 questionRepository.save(q);
                 savedMcqs++;
-                if (status == QuestionStatus.APPROVED) approvedMcqs++;
+                if (q.getStatus() == QuestionStatus.APPROVED) approvedMcqs++;
             }
 
             for (PersistableOpen po : opens) {
                 CandidateOpen co = po.candidate();
-                QuestionStatus status = autoApprovalPolicy.decideOpenStatus(
-                        autoTriggered, po.pass2Parsed(), co, episodeNeedsReview, writerModel, verifierModel);
+                QuestionStatus status = approval.written(co.promptText(), source);
                 OpenQuestion oq = new OpenQuestion(episode, co.promptText(), co.evidence(), co.evidenceTimestamp(), status);
                 oq.setActive(status == QuestionStatus.APPROVED);
                 oq.setSource(source);
@@ -114,6 +109,7 @@ public class PipelinePersistenceHelper {
         int approved = 0, retired = 0;
         for (Question q : questionRepository.findByEpisodeIdWithOptions(episodeId)) {
             if (winner.equals(q.getSource())) {
+                if (!GeneratedQuizApproval.valid(q)) continue;
                 q.setStatus(QuestionStatus.APPROVED);
                 q.setActive(true);
                 questionRepository.save(q);

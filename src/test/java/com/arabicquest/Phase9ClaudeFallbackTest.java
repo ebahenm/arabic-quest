@@ -150,18 +150,19 @@ class Phase9ClaudeFallbackTest {
         List<Question> savedMcqs = questionRepository.findByEpisodeIdWithOptions(ep1.getId());
         List<OpenQuestion> savedOpens = openQuestionRepository.findByEpisodeIdOrderByIdAsc(ep1.getId());
         assertThat(savedMcqs).hasSize(12).allMatch(q -> q.getOptions().size() == 4 && q.getEvidenceTimestamp() != null);
-        assertThat(savedOpens).isNotEmpty();
+        assertThat(savedOpens).isNotEmpty().allMatch(q -> q.getStatus() == QuestionStatus.APPROVED);
+        assertThat(savedMcqs).allMatch(q -> q.getStatus() == QuestionStatus.APPROVED);
 
         // Also verify automatic background run on Episode N+1 completes seamlessly via Gemini fallback
         GenerationJob autoJob = generationJobService.enqueueJob(ep2.getId(), claudeClient.getModel(), null, true);
         GenerationJob doneAutoJob = generationJobService.awaitJob(autoJob.getId(), 5000);
         assertThat(doneAutoJob.getStatus()).isEqualTo("DONE");
         assertThat(doneAutoJob.getSavedCount()).isEqualTo(12);
-        // Single-model fallback (both writer & verifier = gemini-3.8-flash) must stay DRAFT under strict AutoApprovalPolicy
-        assertThat(autoQuizGenerationService.isEpisodeBankReady(ep2.getId())).isFalse();
+        // A valid automatic run no longer needs a second provider for approval.
+        assertThat(autoQuizGenerationService.isEpisodeBankReady(ep2.getId())).isTrue();
         assertThat(questionRepository.findByEpisodeIdWithOptions(ep2.getId()))
                 .hasSize(12)
-                .allMatch(q -> q.getStatus() == QuestionStatus.DRAFT && "AUTO".equals(q.getSource()) && q.isSingleModel());
+                .allMatch(q -> q.getStatus() == QuestionStatus.APPROVED && "AUTO".equals(q.getSource()) && q.isSingleModel());
     }
 
     @Test

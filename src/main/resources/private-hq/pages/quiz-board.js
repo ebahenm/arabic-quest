@@ -105,6 +105,7 @@ export function mountBoard(list) {
         row.append(el('strong', 'Ep ' + job.episodeNumber), el('bdi', job.episodeTitle), badge, actions);
         card.append(row);
         if (status === 'Active') card.append(progress(job));
+        if (status === 'Review Required' && job.readinessLabel) card.append(el('small', job.readinessLabel));
         if (status === 'Failed') {
             const message = job.errorMessage || job.stageLabel || 'Generation failed';
             const short = message.split('\n')[0].split(' model=')[0];

@@ -113,17 +113,16 @@ public class CrossModelQuizPipelineService {
                         : transcriptParserService.buildMarkedChunks(transcriptParserService.fromCuesJson(et.getCuesJson()), et.getPlainText(), episode.getDurationSeconds());
             } else {
                 if (progressCallback != null) progressCallback.accept("VIDEO_FALLBACK", 30);
-                AiQuizService.GeneratedBankSummary v = aiQuizService.generateQuestionBankForEpisode(null, episodeId, null, autoTriggered, false);
-                return new PipelineResult(v.savedDraftMcqs(), v.savedDraftOpenQuestions(), writerModelName, verifierModelName, false, true, false);
+                boolean approve = persistenceHelper.autoApprove() && (sourceTag == null || !sourceTag.startsWith("SET_"));
+                AiQuizService.GeneratedBankSummary v = aiQuizService.generateQuestionBankForEpisode(null, episodeId, null, approve, false);
+                return new PipelineResult(v.savedDraftMcqs(), v.savedDraftOpenQuestions(), writerModelName, verifierModelName, false, !approve, approve);
             }
         }
 
         List<Cue> episodeCues = resolveEpisodeCues(episode, optionalTranscriptOverride);
         List<BlindTestedCandidate> allTestedMcqs = new ArrayList<>();
         List<PersistableOpen> allVerifiedOpens = new ArrayList<>();
-        Map<Integer, Boolean> pass2ParsedByChunk = new HashMap<>();
         StageCounts totalCounts = new StageCounts();
-        boolean anySoftFlagged = false;
         int totalChunks = Math.max(1, chunks.size());
 
         for (int i = 0; i < chunks.size(); i++) {
@@ -137,7 +136,6 @@ public class CrossModelQuizPipelineService {
             ParsedPass1Batch pass1 = runPass1WithRetryOnTruncation(plan.writerProvider(), geminiUnavailable, claudeUnavailable, deepSeekUnavailable, episode, chunk, isTextSource);
             ChunkNormalizationResult norm = PipelineCandidateNormalizer.normalizeChunkCandidates(pass1, chunk, episodeCues, transcriptParserService);
             if (isTextSource) norm = writtenTextSourceService.applySectionStartDefaults(norm, chunk);
-            if (norm.softFlaggedOptionCount() > 0 || norm.unverifiedTimestampCount() > 0) anySoftFlagged = true;
 
             List<CandidateMcq> verifiedChunkMcqs = List.of();
             boolean chunkPass2Parsed = false;
@@ -147,7 +145,6 @@ public class CrossModelQuizPipelineService {
                 verifiedChunkMcqs = p2.verifiedMcqs();
                 chunkPass2Parsed = p2.parsedCleanly();
             }
-            pass2ParsedByChunk.put(chunk.chunkIndex(), chunkPass2Parsed);
             norm.counts().pass2Verified = verifiedChunkMcqs.size();
             if (!verifiedChunkMcqs.isEmpty()) {
                 if (progressCallback != null) progressCallback.accept(chunkLabel + " • PASS_3_BLIND_TEST", p3Pct);
@@ -171,14 +168,13 @@ public class CrossModelQuizPipelineService {
         String effectiveSource = autoTriggered ? "AUTO" : (sourceTag != null ? sourceTag : "MANUAL");
         String effectiveWriter = PipelineModelRouter.resolveEffectiveModel(plan.writerProvider(), claudeClient, geminiTextClient, deepSeekClient, geminiUnavailable, claudeUnavailable, deepSeekUnavailable);
         String effectiveVerifier = PipelineModelRouter.resolveEffectiveModel(plan.verifierProvider(), claudeClient, geminiTextClient, deepSeekClient, geminiUnavailable, claudeUnavailable, deepSeekUnavailable);
-        boolean singleModelFallback = effectiveWriter != null && effectiveWriter.equalsIgnoreCase(effectiveVerifier);
-        boolean needsReview = outcome.needsReview() || anySoftFlagged || singleModelFallback;
+        boolean needsReview = !persistenceHelper.autoApprove() || effectiveSource.startsWith("SET_");
 
         PersistOutcome persisted = persistenceHelper.persistResultsTransactionally(
-                episodeId, autoTriggered, needsReview, outcome.selectedQuestions(),
-                pass2ParsedByChunk, allVerifiedOpens, effectiveSource, effectiveWriter, effectiveVerifier);
+                episodeId, needsReview, outcome.selectedQuestions(),
+                allVerifiedOpens, effectiveSource, effectiveWriter, effectiveVerifier);
         if (progressCallback != null) progressCallback.accept("COMPLETED", 100);
-        return new PipelineResult(persisted.savedMcqs(), persisted.savedOpens(), effectiveWriter, effectiveVerifier, true, needsReview, persisted.anyApproved());
+        return new PipelineResult(persisted.savedMcqs(), persisted.savedOpens(), effectiveWriter, effectiveVerifier, true, needsReview || persisted.approvedMcqs() < persisted.savedMcqs(), persisted.anyApproved());
     }
 
     public Map<String, Object> compareModelsForEpisode(Long episodeId) {

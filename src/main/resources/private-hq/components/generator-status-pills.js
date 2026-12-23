@@ -37,6 +37,7 @@
             doAdminFetch('/api/admin/episodes/' + encodeURIComponent(episodeId) + '/question-bank?status=ALL&type=ALL&reportedOnly=false')
         ]);
 
+        if (selectEl.value !== episodeId) return;
         // 1. Transcript pill (independent, shared cache)
         if (settled[0].status === 'fulfilled') {
             var trRes = settled[0].value;
@@ -76,9 +77,9 @@
             if (bankRes && bankRes.ok) {
                 try {
                     var bank = await bankRes.json();
-                    var approved = Number(bank.approvedMcqCount || 0) + Number(bank.approvedOpenCount || 0);
-                    var draft = Number(bank.draftMcqCount || 0) + Number(bank.draftOpenCount || 0);
-                    bankPill.textContent = 'Bank: ' + approved + ' approved • ' + draft + ' draft';
+                    if (selectEl.value !== episodeId) return;
+                    bankPill.textContent = bank.readinessLabel;
+                    bankPill.className = 'gen-status-pill ' + (bank.quizReadyForStudents ? 'gen-status-ok' : 'gen-status-warn');
                 } catch (parseErr) {
                     console.error('Question bank status JSON parse error:', parseErr);
                     bankPill.className = 'gen-status-pill gen-status-err';

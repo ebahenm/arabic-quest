@@ -21,6 +21,10 @@ public record QuestionBankAdminResponse(
         List<McqAdminItem> questions,
         List<OpenQuestionAdminItem> openQuestions
 ) {
+    public String getReadinessLabel() {
+        return new com.arabicquest.service.QuizReadiness(approvedMcqCount, approvedOpenCount).label();
+    }
+
     public record McqAdminItem(
             Long id,
             String questionText,

@@ -75,7 +75,17 @@ public class AdminReviewQueueService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getGenerationBoard() {
         int active = Math.toIntExact(jobRepo.countByStatusIn(List.of("QUEUED", "RUNNING")));
-        return jobRepo.findRecentBoard(PageRequest.of(0, active + 25)).stream().map(row -> {
+        var jobs = jobRepo.findRecentBoard(PageRequest.of(0, active + 25));
+        if (jobs.isEmpty()) return List.of();
+        var counts = new HashMap<Long, Long>();
+        var written = new HashMap<Long, Long>();
+        for (var row : questionRepo.countActiveByStatusGroupedByEpisode(QuestionStatus.APPROVED)) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        for (var row : openQuestionRepo.countActiveByStatusGroupedByEpisode(QuestionStatus.APPROVED)) {
+            written.put((Long) row[0], (Long) row[1]);
+        }
+        return jobs.stream().map(row -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("jobId", row.getId());
             m.put("episodeId", row.getEpisodeId());
@@ -83,7 +93,11 @@ public class AdminReviewQueueService {
             m.put("episodeNumber", row.getEpisodeNumber());
             m.put("episodeTitle", row.getEpisodeTitle());
             m.put("status", row.getStatus() != null ? row.getStatus() : "QUEUED");
-            m.put("stage", row.getStage());
+            var readiness = new QuizReadiness(counts.getOrDefault(row.getEpisodeId(), 0L),
+                    written.getOrDefault(row.getEpisodeId(), 0L));
+            m.put("readinessLabel", readiness.label());
+            m.put("stage", "DONE".equals(row.getStatus())
+                    ? (readiness.ready() ? "COMPLETED" : "NEEDS_REVIEW") : row.getStage());
             m.put("stageLabel", toPlainStageLabel(row.getStatus(), row.getStage()));
             m.put("progress", row.getProgress());
             m.put("errorMessage", row.getSanitizedError());

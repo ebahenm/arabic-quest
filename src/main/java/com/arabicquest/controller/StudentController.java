@@ -103,7 +103,7 @@ public class StudentController {
             @RequestParam(defaultValue = "false") boolean betaUnlock) {
         QuizViewResponse view = quizService.getStudentQuizView(userDetails.getUsername(), episodeId, betaUnlock);
         if (!view.isReady()) autoGeneration.onQuizNotReady(episodeId);
-        return ResponseEntity.ok(view);
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(view);
     }
 
     @PostMapping("/episodes/{episodeId}/heartbeat")
