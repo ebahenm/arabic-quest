@@ -13,4 +13,5 @@ public interface GenerationJobBoardRow {
     Integer getProgress();
     String getSanitizedError();
     LocalDateTime getCreatedAt();
+    LocalDateTime getUpdatedAt();
 }

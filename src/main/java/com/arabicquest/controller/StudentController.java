@@ -28,6 +28,7 @@ public class StudentController {
     private final PayoutRepository payoutRepository;
     private final WatchProgressService watchProgressService;
     private final OpenAnswerReviewService openAnswerReviewService;
+    private final AutoQuizGenerationService autoGeneration;
     private final QuestionBankService questionBankService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
@@ -43,7 +44,7 @@ public class StudentController {
             PayoutRepository payoutRepository,
             WatchProgressService watchProgressService,
             OpenAnswerReviewService openAnswerReviewService,
-            QuestionBankService questionBankService) {
+            AutoQuizGenerationService autoGeneration, QuestionBankService questionBankService) {
         this.episodeRepository = episodeRepository;
         this.courseService = courseService;
         this.access = access;
@@ -54,6 +55,7 @@ public class StudentController {
         this.payoutRepository = payoutRepository;
         this.watchProgressService = watchProgressService;
         this.openAnswerReviewService = openAnswerReviewService;
+        this.autoGeneration = autoGeneration;
         this.questionBankService = questionBankService;
     }
 
@@ -99,7 +101,9 @@ public class StudentController {
             @AuthenticationPrincipal UserDetails userDetails,
             @PathVariable Long episodeId,
             @RequestParam(defaultValue = "false") boolean betaUnlock) {
-        return ResponseEntity.ok(quizService.getStudentQuizView(userDetails.getUsername(), episodeId, betaUnlock));
+        QuizViewResponse view = quizService.getStudentQuizView(userDetails.getUsername(), episodeId, betaUnlock);
+        if (!view.isReady()) autoGeneration.onQuizNotReady(episodeId);
+        return ResponseEntity.ok(view);
     }
 
     @PostMapping("/episodes/{episodeId}/heartbeat")

@@ -98,7 +98,7 @@ public class CrossModelQuizPipelineService {
                 .orElseThrow(() -> new IllegalArgumentException("Episode not found: " + episodeId));
         PipelineModelRouter.ProviderPlan plan = PipelineModelRouter.resolveProviders(requestedWriter, claudeClient, geminiTextClient, deepSeekClient);
         AtomicBoolean geminiUnavailable = new AtomicBoolean(false);
-        AtomicBoolean claudeUnavailable = new AtomicBoolean(false);
+        AtomicBoolean claudeUnavailable = new AtomicBoolean(true);
         AtomicBoolean deepSeekUnavailable = new AtomicBoolean(false);
         String writerModelName = plan.writerModelName();
         String verifierModelName = plan.verifierModelName();
@@ -205,7 +205,7 @@ public class CrossModelQuizPipelineService {
     }
 
     public Map<String, Object> chooseComparedSet(Long episodeId, String chosenSet) {
-        Map<String, String> revealed = hiddenCompareModelsByEpisode.getOrDefault(episodeId, Map.of("SET_A", geminiTextClient.getModel(), "SET_B", claudeClient.getModel()));
+        Map<String, String> revealed = hiddenCompareModelsByEpisode.getOrDefault(episodeId, Map.of("SET_A", geminiTextClient.getModel(), "SET_B", deepSeekClient.getModel()));
         return persistenceHelper.chooseComparedSet(episodeId, chosenSet, revealed);
     }
 

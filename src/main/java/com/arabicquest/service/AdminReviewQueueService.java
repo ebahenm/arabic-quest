@@ -80,6 +80,9 @@ public class AdminReviewQueueService {
             m.put("stageLabel", toPlainStageLabel(row.getStatus(), row.getStage()));
             m.put("progress", row.getProgress());
             m.put("errorMessage", row.getSanitizedError());
+            var lastUpdate = row.getUpdatedAt() == null ? row.getCreatedAt() : row.getUpdatedAt();
+            m.put("stalled", ("QUEUED".equals(row.getStatus()) || "RUNNING".equals(row.getStatus()))
+                    && lastUpdate != null && lastUpdate.isBefore(java.time.LocalDateTime.now().minusMinutes(5)));
             m.put("createdAt", row.getCreatedAt() != null ? row.getCreatedAt().toString() : null);
             return m;
         }).toList();

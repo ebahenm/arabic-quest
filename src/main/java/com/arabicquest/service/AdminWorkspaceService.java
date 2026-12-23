@@ -31,7 +31,6 @@ public class AdminWorkspaceService {
     private final RuntimeSettingsService runtimeSettingsService;
     private final NotificationService notificationService;
 
-    @Autowired(required = false) private ClaudeClient claudeClient;
     @Autowired(required = false) private DeepSeekClient deepSeekClient;
     @Autowired(required = false) private AiQuizService aiQuizService;
 
@@ -202,7 +201,6 @@ public class AdminWorkspaceService {
         out.put("toggles", runtimeSettingsService.getToggles());
         Map<String, Object> ro = new LinkedHashMap<>();
         ro.put("dailyCallCap", aiUsageGuard.getDailyCallCap());
-        ro.put("claudeConfigured", claudeClient != null && claudeClient.isConfigured());
         ro.put("deepseekConfigured", deepSeekClient != null && deepSeekClient.isConfigured());
         ro.put("geminiConfigured", aiQuizService != null && aiQuizService.isAiConfigured());
         ro.put("autoGenerateEffective", autoQuizService.isAutoGenerateEnabled());

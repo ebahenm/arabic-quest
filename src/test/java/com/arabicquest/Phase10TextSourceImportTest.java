@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "ADMIN_USERNAME=phase10admin", "ADMIN_PASSWORD=Phase10AdminPass#2026", "ADMIN_SECRET_PATH=phase10-hq",
         "JWT_SECRET=phase10-jwt-secret-key-with-plenty-of-entropy-over-32-chars",
         "GEMINI_API_KEY=test-gemini-key-p10", "GEMINI_MODEL=gemini-3.8-flash",
-        "ANTHROPIC_API_KEY=test-claude-key-p10", "CLAUDE_MODEL=claude-sonnet-5-5"
+        "DEEPSEEK_API_KEY=${random.uuid}"
 })
 class Phase10TextSourceImportTest {
 
@@ -49,7 +49,7 @@ class Phase10TextSourceImportTest {
     @Autowired private WrittenTextSourceService writtenTextSourceService;
     @Autowired private TranscriptQualityGate qualityGate;
     @Autowired private CrossModelQuizPipelineService pipelineService;
-    @Autowired private ClaudeClient claudeClient;
+    @Autowired private DeepSeekClient deepSeekClient;
     @Autowired private GeminiTextClient geminiTextClient;
 
     private static String adminBearer, studentBearer;
@@ -190,9 +190,9 @@ class Phase10TextSourceImportTest {
         assertThat(chunks.get(1).endSeconds()).isEqualTo(5400);
 
         // 3. Run pipeline with mocked AI; omit evidenceMarker on one question so it defaults to section start!
-        RestTemplate mockClaude = mock(RestTemplate.class);
+        RestTemplate mockDeepSeek = mock(RestTemplate.class);
         RestTemplate mockGemini = mock(RestTemplate.class);
-        claudeClient.setRestTemplate(mockClaude);
+        deepSeekClient.setRestTemplate(mockDeepSeek);
         geminiTextClient.setRestTemplate(mockGemini);
 
         String pass1Json = """
@@ -209,12 +209,10 @@ class Phase10TextSourceImportTest {
                   {"promptText":"Explain the administrative significance of the Registry of the Seal (ديوان الخاتم) citing al-Tabari.",
                    "evidence":"Covers anti-forgery verification, archiving copies, and financial oversight."}
                 ]}""";
-        String claudeResp = objectMapper.writeValueAsString(Map.of(
-                "stop_reason", "end_turn",
-                "usage", Map.of("output_tokens", 250),
-                "content", List.of(Map.of("type", "text", "text", pass1Json))));
-        when(mockClaude.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class)))
-                .thenReturn(ResponseEntity.ok(claudeResp));
+        String deepSeekResp = objectMapper.writeValueAsString(Map.of("choices",
+                List.of(Map.of("finish_reason", "stop", "message", Map.of("content", pass1Json)))));
+        when(mockDeepSeek.exchange(anyString(), eq(HttpMethod.POST), any(), eq(String.class)))
+                .thenReturn(ResponseEntity.ok(deepSeekResp));
 
         String pass2Json = "{\"verifiedMcqIndices\":[0],\"verifiedOpenIndices\":[0]}";
         String blindJson = "{\"answers\":[{\"index\":0,\"chosenIndex\":1}]}"; // Wrong guess -> survives blind test!
@@ -225,7 +223,7 @@ class Phase10TextSourceImportTest {
                             ResponseEntity.ok(gemPass2), ResponseEntity.ok(gemBlind));
 
         CrossModelQuizPipelineService.PipelineResult result = pipelineService.executePipeline(
-                episode.getId(), "claude", null, false, "MANUAL", null);
+                episode.getId(), "deepseek", null, false, "MANUAL", null);
         assertThat(result.savedMcqs()).isGreaterThanOrEqualTo(1);
         assertThat(result.savedOpenQuestions()).isGreaterThanOrEqualTo(1);
 

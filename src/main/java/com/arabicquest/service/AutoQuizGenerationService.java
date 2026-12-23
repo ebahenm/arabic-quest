@@ -4,6 +4,7 @@ package com.arabicquest.service;
 import com.arabicquest.model.Episode;
 import com.arabicquest.model.QuestionStatus;
 import com.arabicquest.repository.EpisodeRepository;
+import com.arabicquest.repository.EpisodeTranscriptRepository;
 import com.arabicquest.repository.GenerationJobRepository;
 import com.arabicquest.repository.OpenQuestionRepository;
 import com.arabicquest.repository.QuestionRepository;
@@ -33,7 +34,7 @@ public class AutoQuizGenerationService {
     private final OpenQuestionRepository openQuestionRepository;
     private final EpisodeRepository episodeRepository;
     private final GenerationJobRepository generationJobRepository;
-    private final ClaudeClient claudeClient;
+    private final EpisodeTranscriptRepository transcripts;
     private final AiQuizService aiQuizService;
     private final AutoQuizAsyncWorker asyncWorker;
     private final ConcurrentHashMap<Long, AtomicBoolean> episodeLocks = new ConcurrentHashMap<>();
@@ -54,14 +55,14 @@ public class AutoQuizGenerationService {
             OpenQuestionRepository openQuestionRepository,
             EpisodeRepository episodeRepository,
             GenerationJobRepository generationJobRepository,
-            ClaudeClient claudeClient,
+            EpisodeTranscriptRepository transcripts,
             @Lazy AiQuizService aiQuizService,
             AutoQuizAsyncWorker asyncWorker) {
         this.questionRepository = questionRepository;
         this.openQuestionRepository = openQuestionRepository;
         this.episodeRepository = episodeRepository;
         this.generationJobRepository = generationJobRepository;
-        this.claudeClient = claudeClient;
+        this.transcripts = transcripts;
         this.aiQuizService = aiQuizService;
         this.asyncWorker = asyncWorker;
     }
@@ -95,6 +96,12 @@ public class AutoQuizGenerationService {
     public int getDailyAttemptsForEpisode(Long episodeId) {
         AtomicInteger counter = dailyAttemptCounts.get(dailyKey(episodeId));
         return counter != null ? counter.get() : 0;
+    }
+
+    public void onQuizNotReady(Long episodeId) {
+        if (isAutoGenerateEnabled() && transcripts.existsByEpisodeId(episodeId)) {
+            triggerSingleEpisodeIfBankIncomplete(episodeId);
+        }
     }
 
     public boolean triggerIfEpisodeBankIncomplete(Long episodeId) {
@@ -160,9 +167,11 @@ public class AutoQuizGenerationService {
 
     private boolean canAttemptAutoGeneration(Long episodeId) {
         boolean anyAiConfigured = (aiQuizService != null && aiQuizService.isAiConfigured())
-                || (claudeClient != null && claudeClient.isConfigured())
                 || (deepSeekClient != null && deepSeekClient.isConfigured());
-        if (!isAutoGenerateEnabled() || episodeId == null || !anyAiConfigured) {
+        if (!isAutoGenerateEnabled() || episodeId == null) {
+            return false;
+        }
+        if (!anyAiConfigured && (transcripts == null || !transcripts.existsByEpisodeId(episodeId))) {
             return false;
         }
         if (generationJobRepository != null) {
